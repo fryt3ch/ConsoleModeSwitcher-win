@@ -35,7 +35,10 @@ The script polls controller presence every 500ms. By default it waits for the **
 | **Guide button pressed** | Turns on TV (if `-TVControl`), switches HDMI, loads console profile, launches Steam BPM |
 | **Controller disconnected + grace period expires** | Switches TV to home screen (if `-TVAutoHome`), turns off TV (if `-TVAutoOff`), loads desktop profile |
 | **`-AutoSwitch` flag** | Switches to console mode immediately when the controller connects (old behavior) |
-| **Win key held for 2s** | Manual override — force-switch to the opposite mode |
+| **Win key held for 2s** | Exit Console Mode — force-switch to Desktop |
+| **`-RequireSteam` flag** | Blocks Console Mode entry while Steam isn't running; once Big Picture has opened, switches to Desktop if Steam or Big Picture closes |
+| **Mapped game launched (Console Mode)** | Loads that game's monitor profile (e.g. `1440p`) |
+| **Mapped game exits** | Restores the console profile (e.g. `2160p`) |
 
 > Guide button detection requires [DirectX End-User Runtime](#guide-button-support) (`xinput1_3.dll`).
 > If not installed, use `-AutoSwitch` instead.
@@ -56,9 +59,11 @@ The script polls controller presence every 500ms. By default it waits for the **
 | `DesktopMode` | `string` | `Desktop` | Profile name for desktop mode (without `.xml`) |
 | `ProfilesDir` | `string` | `$env:APPDATA\MonitorSwitcher\Profiles` | Folder containing `.xml` profiles |
 | `Tool` | `string` | `.\MonitorProfileSwitcher\MonitorSwitcher.exe` | Path to `MonitorSwitcher.exe` |
+| `GameProfileConfig` | `string` | `.\GameProfiles.json` | JSON file with per-game monitor profile rules |
 
 | `GracePeriodSeconds` | `int` | `300` | Seconds to wait before switching to desktop after disconnect |
-| `WinHoldSeconds` | `int` | `2` | Seconds to hold Win key for manual override |
+| `WinHoldSeconds` | `int` | `2` | Seconds to hold Win key to exit Console Mode |
+| `RequireSteam` | `switch` | `✗` | Require Steam to be running to enter Console Mode; auto-exit to Desktop if Steam or Big Picture closes |
 
 ### Guide Button
 
@@ -109,6 +114,85 @@ Right-click **MonitorSwitcherGUI** → *Load configuration* — both profiles sh
 
 > Profiles are saved as `.xml` files in `%APPDATA%\MonitorSwitcher\Profiles\` by default.
 
+## Per-game resolution profiles
+
+While Console/TV mode is active you can make specific games use a different
+MonitorSwitcher profile (e.g. `1440p` instead of `2160p`). The running script
+watches Steam's `RunningAppID` and, for non-Steam games, process names. When a
+mapped game starts it loads the game profile; when the game exits it restores the
+console profile.
+
+Rules live in `GameProfiles.json` next to the script (override with
+`-GameProfileConfig`):
+
+```json
+{
+  "appid:730": "1440p",
+  "SomeNonSteamGame.exe": "1440p",
+  "EldenRing": "1440p"
+}
+```
+
+- `appid:<id>` matches a Steam game by app id.
+- Any other key is a process name, case-insensitive; `.exe` is optional. Use
+  this for non-Steam games, including shortcuts launched through Steam or games
+  started outside Steam.
+- The value is the MonitorSwitcher profile name (without `.xml`).
+
+See [Finding app IDs](#finding-app-ids) for ways to get an app id.
+
+Game profiles are only applied in Console/TV mode. Create the referenced profile
+first (see [Creating Profiles](#creating-profiles)) — e.g. save a `1440p`
+profile with the TV set to 2560×1440.
+
+## Finding app IDs
+
+Use the helper script to list installed Steam games and non-Steam shortcuts with
+their app ids:
+
+```powershell
+.\Get-SteamAppIds.ps1
+```
+
+Example output:
+
+```text
+     AppID Name                                   Source
+     ----- ----                                   ------
+4131818876 Minecraft: Java Edition                 Shortcut
+2678732645 The Legend of Zelda: Breath of the Wild Shortcut
+   1091500 Cyberpunk 2077                          Steam
+    413150 Stardew Valley                          Steam
+```
+
+Take the `AppID` value for an `appid:<id>` rule:
+
+```json
+{
+  "appid:1091500": "1440p"
+}
+```
+
+- Installed Steam games are read from every library listed in
+  `steamapps\libraryfolders.vdf`.
+- Non-Steam shortcuts come from the active user's
+  `userdata\<id>\config\shortcuts.vdf`; their app id is shown as an unsigned
+  number.
+- While a game is running, Steam stores its id in
+  `HKCU\Software\Valve\Steam\RunningAppID`:
+  ```powershell
+  (Get-ItemProperty HKCU:\Software\Valve\Steam).RunningAppID
+  ```
+  A negative value is the same id as unsigned; add `4294967296` (the switcher
+  does this conversion automatically).
+- Only installed games and shortcuts are available locally. For an uninstalled
+  game, look it up on [SteamDB](https://steamdb.info/) or the store page
+  (`https://store.steampowered.com/app/<id>`).
+- Add `-AsObject` to return plain objects for filtering, e.g. shortcuts only:
+  ```powershell
+  .\Get-SteamAppIds.ps1 -AsObject | Where-Object Source -eq 'Shortcut' | Format-Table -AutoSize
+  ```
+
 ## Usage
 
 ```powershell
@@ -117,6 +201,9 @@ Right-click **MonitorSwitcherGUI** → *Load configuration* — both profiles sh
 
 # Old behavior: auto-switch on controller connect
 .\ConsoleModeSwitcher.ps1 -AutoSwitch
+
+# With per-game resolution profiles
+.\ConsoleModeSwitcher.ps1 -GameProfileConfig ".\GameProfiles.json"
 
 # Full setup: Guide button + TV on/off + home screen on exit
 .\ConsoleModeSwitcher.ps1 `
