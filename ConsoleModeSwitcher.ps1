@@ -3,6 +3,7 @@ param(
     [string]$DesktopMode = "Desktop",
     [string]$ProfilesDir = "$env:APPDATA\MonitorSwitcher\Profiles",
     [string]$Tool = ".\MonitorProfileSwitcher\MonitorSwitcher.exe",
+    [string]$GameProfileConfig = ".\GameProfiles.json",
 
     [int]$GracePeriodSeconds = 300,
     [int]$WinHoldSeconds = 2,
@@ -24,6 +25,10 @@ $desktopModeConfig = Join-Path $ProfilesDir "$DesktopMode.xml"
 
 if (-not [System.IO.Path]::IsPathRooted($Tool)) {
     $Tool = Join-Path $PSScriptRoot $Tool
+}
+
+if ($GameProfileConfig -and -not [System.IO.Path]::IsPathRooted($GameProfileConfig)) {
+    $GameProfileConfig = Join-Path $PSScriptRoot $GameProfileConfig
 }
 
 Add-Type -TypeDefinition @'
@@ -162,7 +167,9 @@ function Invoke-HAService($domain, $service, $entity, $extraData) {
 }
 
 function Set-ConsoleMode {
-    $script:bigPictureSeen = $false
+    $script:bigPictureSeen    = $false
+    $script:activeGameProfile = $null
+    $script:activeGameKey     = $null
 
     if ($RequireSteam -and -not (Test-SteamRunning)) {
         Write-Host "  [!] " -ForegroundColor Yellow -NoNewline
@@ -230,6 +237,9 @@ function Set-ConsoleMode {
 }
 
 function Set-DesktopMode {
+    $script:activeGameProfile = $null
+    $script:activeGameKey     = $null
+
     if (Test-SteamBigPicture) {
         Write-Host "  [*]" -ForegroundColor Cyan -NoNewline
         Write-Host " Closing Steam Big Picture..." -ForegroundColor White
@@ -264,6 +274,138 @@ function Set-DesktopMode {
     Write-Host "  [+] " -ForegroundColor Blue -NoNewline
     Write-Host "Desktop Mode enabled" -ForegroundColor Blue
 }
+
+function Import-GameProfileConfig {
+    $result = @{ AppIds = @{}; Processes = @{} }
+
+    if (-not $GameProfileConfig) { return $result }
+    if (-not (Test-Path -LiteralPath $GameProfileConfig)) { return $result }
+
+    try {
+        $raw = Get-Content -LiteralPath $GameProfileConfig -Raw -ErrorAction Stop |
+            ConvertFrom-Json -ErrorAction Stop
+    }
+    catch {
+        Write-Host "  [!] " -ForegroundColor Yellow -NoNewline
+        Write-Host "Failed to read game profile config: $GameProfileConfig" -ForegroundColor Yellow
+        return $result
+    }
+
+    if ($null -eq $raw) { return $result }
+
+    foreach ($prop in $raw.PSObject.Properties) {
+        $key     = [string]$prop.Name
+        $profile = [string]$prop.Value
+        if ([string]::IsNullOrWhiteSpace($key) -or [string]::IsNullOrWhiteSpace($profile)) { continue }
+
+        if ($key -match '^appid:(.+)$') {
+            $result.AppIds[$matches[1].Trim()] = $profile.Trim()
+        }
+        else {
+            $name = $key.Trim()
+            if ($name.ToLowerInvariant().EndsWith('.exe')) {
+                $name = $name.Substring(0, $name.Length - 4)
+            }
+            if (-not $name) { continue }
+            $result.Processes[$name.ToLowerInvariant()] = $profile.Trim()
+        }
+    }
+
+    return $result
+}
+
+function Get-RunningSteamAppId {
+    try {
+        $value = Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name 'RunningAppID' -ErrorAction Stop
+        $raw = $value.RunningAppID
+        if ($null -ne $raw) {
+            if ($raw -is [int] -or $raw -is [int32]) {
+                $bytes = [System.BitConverter]::GetBytes([int32]$raw)
+                return [uint64][System.BitConverter]::ToUInt32($bytes, 0)
+            }
+            return [uint64]$raw
+        }
+    }
+    catch { }
+    return [uint64]0
+}
+
+function Get-ActiveGameTarget {
+    if (-not $script:gameConfig) { return $null }
+
+    $appId = Get-RunningSteamAppId
+    if ($appId -gt 0) {
+        $key = [string]$appId
+        if ($script:gameConfig.AppIds.ContainsKey($key)) {
+            return @{
+                Key     = "appid:$key"
+                Profile = $script:gameConfig.AppIds[$key]
+            }
+        }
+    }
+
+    foreach ($procName in @($script:gameConfig.Processes.Keys)) {
+        $running = Get-Process -Name $procName -ErrorAction SilentlyContinue
+        if ($running) {
+            return @{
+                Key     = $running[0].ProcessName
+                Profile = $script:gameConfig.Processes[$procName]
+            }
+        }
+    }
+
+    return $null
+}
+
+function Update-GameProfileState {
+    if (-not $lastMode) {
+        $script:activeGameProfile = $null
+        $script:activeGameKey     = $null
+        return
+    }
+    if (-not $script:gameConfig) { return }
+
+    $target = Get-ActiveGameTarget
+
+    if ($target) {
+        if ($script:activeGameKey -eq $target.Key) { return }
+
+        if ($script:activeGameProfile -eq $target.Profile) {
+            $script:activeGameKey = $target.Key
+            return
+        }
+
+        $profilePath = Join-Path $ProfilesDir "$($target.Profile).xml"
+        if (-not (Test-Path -LiteralPath $profilePath)) {
+            Write-Host "  [!] " -ForegroundColor Yellow -NoNewline
+            Write-Host "Game profile not found: $profilePath" -ForegroundColor Yellow
+            $script:activeGameProfile = $target.Profile
+            $script:activeGameKey     = $target.Key
+            return
+        }
+
+        Write-Host "  [*]" -ForegroundColor Cyan -NoNewline
+        Write-Host " Game detected: " -ForegroundColor White -NoNewline
+        Write-Host $target.Key -ForegroundColor Green -NoNewline
+        Write-Host " — loading profile " -ForegroundColor White -NoNewline
+        Write-Host $target.Profile -ForegroundColor Green
+        & $Tool -load:$profilePath
+        Start-Sleep -Milliseconds 2000
+        $script:activeGameProfile = $target.Profile
+        $script:activeGameKey     = $target.Key
+    }
+    elseif ($script:activeGameProfile) {
+        Write-Host "  [*]" -ForegroundColor Cyan -NoNewline
+        Write-Host " Game exited — restoring profile " -ForegroundColor White -NoNewline
+        Write-Host $ConsoleMode -ForegroundColor Green
+        & $Tool -load:$consoleModeConfig
+        Start-Sleep -Milliseconds 2000
+        $script:activeGameProfile = $null
+        $script:activeGameKey     = $null
+    }
+}
+
+$script:gameConfig = Import-GameProfileConfig
 
 # ──────────────────────────────────────────────
 if ($TVControl -and -not $HAToken) {
@@ -302,6 +444,14 @@ if ($TVControl) {
     Write-Host "    TV Control: " -ForegroundColor DarkGray -NoNewline
     Write-Host $tvInfo -ForegroundColor White
 }
+
+if ($script:gameConfig) {
+    $gameRuleCount = $script:gameConfig.AppIds.Count + $script:gameConfig.Processes.Count
+    if ($gameRuleCount -gt 0) {
+        Write-Host "    Game profiles: " -ForegroundColor DarkGray -NoNewline
+        Write-Host "$gameRuleCount rule(s) from $(Split-Path -Leaf $GameProfileConfig)" -ForegroundColor White
+    }
+}
 Write-Host ""
 
 # ─── State ────────────────────────────────────
@@ -313,6 +463,8 @@ $manualOverride      = $false
 $overrideDirection   = $null    # "desktop"
 $announcedController = $false
 $bigPictureSeen      = $false
+$script:activeGameProfile = $null
+$script:activeGameKey     = $null
 
 if (Test-ControllerConnected) {
     if ($AutoSwitch) {
@@ -330,6 +482,8 @@ if (Test-ControllerConnected) {
 # ─── Main Loop ────────────────────────────────
 try {
     while ($true) {
+
+        Update-GameProfileState
 
         $winHeld = Test-WinHeld
 
