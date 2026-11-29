@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="AppName" xml:space="preserve"><value>Console Mode Switcher</value></data>
+  <data name="WindowTitle" xml:space="preserve"><value>Console Mode Switcher — Настройки</value></data>
+
+  <data name="TabGeneral" xml:space="preserve"><value>Общие</value></data>
+  <data name="TabTv" xml:space="preserve"><value>Управление ТВ</value></data>
+  <data name="TabGames" xml:space="preserve"><value>Профили игр</value></data>
+
+  <data name="SectionInterface" xml:space="preserve"><value>Интерфейс</value></data>
+  <data name="LanguageLabel" xml:space="preserve"><value>Язык</value></data>
+  <data name="LanguageTooltip" xml:space="preserve"><value>«Системный» использует язык Windows.</value></data>
+  <data name="LangSystem" xml:space="preserve"><value>Системный</value></data>
+  <data name="LangRussian" xml:space="preserve"><value>Русский</value></data>
+  <data name="LangEnglish" xml:space="preserve"><value>Английский</value></data>
+
+  <data name="SectionMonitorProfiles" xml:space="preserve"><value>Профили мониторов</value></data>
+  <data name="ConsoleProfileLabel" xml:space="preserve"><value>Профиль режима консоли</value></data>
+  <data name="DesktopProfileLabel" xml:space="preserve"><value>Профиль рабочего стола</value></data>
+  <data name="ProfileTooltip" xml:space="preserve"><value>Имя .xml-профиля из папки профилей.</value></data>
+  <data name="ProfilesDirLabel" xml:space="preserve"><value>Папка профилей</value></data>
+  <data name="ProfilesDirTooltip" xml:space="preserve"><value>Папка с .xml-профилями MonitorSwitcher.</value></data>
+  <data name="ToolLabel" xml:space="preserve"><value>MonitorSwitcher.exe</value></data>
+  <data name="ToolTooltip" xml:space="preserve"><value>Путь к MonitorSwitcher.exe для загрузки профилей.</value></data>
+  <data name="Browse" xml:space="preserve"><value>Обзор…</value></data>
+  <data name="BrowseProfilesTitle" xml:space="preserve"><value>Выберите папку профилей</value></data>
+  <data name="BrowseToolTitle" xml:space="preserve"><value>Выберите MonitorSwitcher.exe</value></data>
+
+  <data name="SectionBehavior" xml:space="preserve"><value>Поведение</value></data>
+  <data name="GraceLabel" xml:space="preserve"><value>Пауза (сек)</value></data>
+  <data name="GraceTooltip" xml:space="preserve"><value>Задержка после отключения контроллера перед возвратом в рабочий режим.</value></data>
+  <data name="WinHoldLabel" xml:space="preserve"><value>Удержание Win (сек)</value></data>
+  <data name="WinHoldTooltip" xml:space="preserve"><value>Сколько удерживать Win, чтобы выйти из режима консоли.</value></data>
+  <data name="AutoSwitchLabel" xml:space="preserve"><value>Автопереключение</value></data>
+  <data name="AutoSwitchTooltip" xml:space="preserve"><value>Входить в режим консоли сразу при подключении контроллера, не дожидаясь Guide.</value></data>
+  <data name="RequireSteamLabel" xml:space="preserve"><value>Требовать Steam</value></data>
+  <data name="RequireSteamTooltip" xml:space="preserve"><value>Не входить без Steam и выходить при закрытии Steam или Big Picture.</value></data>
+  <data name="AutostartLabel" xml:space="preserve"><value>Автозапуск</value></data>
+  <data name="AutostartTooltip" xml:space="preserve"><value>Запускать приложение при входе в систему.</value></data>
+
+  <data name="TVControlLabel" xml:space="preserve"><value>Управлять ТВ через Home Assistant</value></data>
+  <data name="TVControlTooltip" xml:space="preserve"><value>Включать/выключать ТВ и переключать HDMI через Home Assistant.</value></data>
+  <data name="HaServerLabel" xml:space="preserve"><value>Сервер</value></data>
+  <data name="HaServerTooltip" xml:space="preserve"><value>Базовый адрес Home Assistant.</value></data>
+  <data name="HaTokenLabel" xml:space="preserve"><value>Токен</value></data>
+  <data name="HaTokenTooltip" xml:space="preserve"><value>Долгоживущий токен доступа.</value></data>
+  <data name="TvEntityLabel" xml:space="preserve"><value>Сущность ТВ</value></data>
+  <data name="TvEntityTooltip" xml:space="preserve"><value>Сущность media_player, например media_player.tv.</value></data>
+  <data name="HdmiSourceLabel" xml:space="preserve"><value>Источник HDMI</value></data>
+  <data name="HdmiSourceTooltip" xml:space="preserve"><value>Значение для select_source (например, HDMI 1). Оставьте пустым, если не поддерживается.</value></data>
+  <data name="HdmiUriLabel" xml:space="preserve"><value>HDMI URI</value></data>
+  <data name="HdmiUriTooltip" xml:space="preserve"><value>Deep-link URI для play_media (Android/Google TV).</value></data>
+  <data name="TvStartupLabel" xml:space="preserve"><value>Задержка (сек)</value></data>
+  <data name="TvStartupTooltip" xml:space="preserve"><value>Пауза после включения ТВ перед переключением входа.</value></data>
+  <data name="TvAutoHomeLabel" xml:space="preserve"><value>Домой при выходе</value></data>
+  <data name="TvAutoHomeTooltip" xml:space="preserve"><value>Отправлять HOME на ТВ при выходе из режима консоли.</value></data>
+  <data name="TvAutoOffLabel" xml:space="preserve"><value>Выключать при выходе</value></data>
+  <data name="TvAutoOffTooltip" xml:space="preserve"><value>Выключать ТВ при выходе из режима консоли.</value></data>
+
+  <data name="GamesTitle" xml:space="preserve"><value>Профили для игр</value></data>
+  <data name="GamesDescription" xml:space="preserve"><value>Пока активен режим консоли, для указанной игры используется отдельный профиль монитора.</value></data>
+  <data name="GamesDescriptionTooltip" xml:space="preserve"><value>Правила сопоставляются по Steam app id или имени процесса.</value></data>
+  <data name="RulesCount" xml:space="preserve"><value>Правил: {0}</value></data>
+  <data name="NoRules" xml:space="preserve"><value>Правил пока нет</value></data>
+  <data name="ColumnGame" xml:space="preserve"><value>Игра</value></data>
+  <data name="ColumnProfile" xml:space="preserve"><value>Профиль</value></data>
+  <data name="Remove" xml:space="preserve"><value>Удалить</value></data>
+  <data name="AddRuleTitle" xml:space="preserve"><value>Добавить правило</value></data>
+  <data name="SteamGameLabel" xml:space="preserve"><value>Steam-игра</value></data>
+  <data name="SteamGamePlaceholder" xml:space="preserve"><value>Выберите установленную игру…</value></data>
+  <data name="SteamGameTooltip" xml:space="preserve"><value>Установленные игры Steam и ярлыки.</value></data>
+  <data name="ManualProcessLabel" xml:space="preserve"><value>…или имя процесса (не из Steam)</value></data>
+  <data name="ManualProcessPlaceholder" xml:space="preserve"><value>например, EldenRing.exe</value></data>
+  <data name="ManualProcessTooltip" xml:space="preserve"><value>Можно указать имя процесса без .exe.</value></data>
+  <data name="RuleProfilePlaceholder" xml:space="preserve"><value>Профиль монитора</value></data>
+  <data name="AddButton" xml:space="preserve"><value>Добавить</value></data>
+  <data name="GamesFound" xml:space="preserve"><value>Найдено игр: {0}</value></data>
+  <data name="GamesNotFound" xml:space="preserve"><value>Игры не найдены</value></data>
+  <data name="GamesSearching" xml:space="preserve"><value>Поиск игр Steam…</value></data>
+  <data name="GamesError" xml:space="preserve"><value>Ошибка поиска игр</value></data>
+  <data name="AddRuleNeedProfile" xml:space="preserve"><value>Укажите профиль монитора.</value></data>
+  <data name="AddRuleNeedGame" xml:space="preserve"><value>Выберите Steam-игру или введите имя процесса.</value></data>
+  <data name="AddRuleUnknownGame" xml:space="preserve"><value>Не удалось определить игру.</value></data>
+  <data name="AddRuleAdded" xml:space="preserve"><value>Добавлено: {0} → {1}</value></data>
+  <data name="ProcessSuffix" xml:space="preserve"><value>{0} (процесс)</value></data>
+
+  <data name="Save" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="ResetTab" xml:space="preserve"><value>Сбросить вкладку</value></data>
+  <data name="ClearList" xml:space="preserve"><value>Очистить список</value></data>
+  <data name="Saved" xml:space="preserve"><value>Сохранено</value></data>
+  <data name="ResetDone" xml:space="preserve"><value>Значения вкладки сброшены (ещё не сохранены).</value></data>
+  <data name="Cleared" xml:space="preserve"><value>Список очищен (ещё не сохранён).</value></data>
+  <data name="ValidationProfilesRequired" xml:space="preserve"><value>Укажите профили консоли и рабочего стола.</value></data>
+  <data name="ValidationTokenRequired" xml:space="preserve"><value>Управление ТВ требует токен Home Assistant.</value></data>
+  <data name="ValidationServerRequired" xml:space="preserve"><value>Укажите адрес Home Assistant.</value></data>
+  <data name="SaveError" xml:space="preserve"><value>Ошибка сохранения: {0}</value></data>
+
+  <data name="StatusLabel" xml:space="preserve"><value>Статус</value></data>
+  <data name="Enabled" xml:space="preserve"><value>Включено</value></data>
+  <data name="Disabled" xml:space="preserve"><value>Выключено</value></data>
+  <data name="ModeConsole" xml:space="preserve"><value>Режим консоли</value></data>
+  <data name="ModeDesktop" xml:space="preserve"><value>Режим рабочего стола</value></data>
+  <data name="StatusGame" xml:space="preserve"><value>Игра: {0}</value></data>
+  <data name="GoConsole" xml:space="preserve"><value>Перейти в режим консоли</value></data>
+  <data name="GoDesktop" xml:space="preserve"><value>Перейти в режим рабочего стола</value></data>
+  <data name="Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Exit" xml:space="preserve"><value>Выйти</value></data>
+
+  <data name="TabLog" xml:space="preserve"><value>Журнал</value></data>
+  <data name="OpenDataFolder" xml:space="preserve"><value>Папка данных</value></data>
+  <data name="OpenDataFolderTooltip" xml:space="preserve"><value>Открыть папку данных приложения (%APPDATA%\ConsoleModeSwitcher).</value></data>
+  <data name="LiveLogTitle" xml:space="preserve"><value>Живой журнал</value></data>
+  <data name="LiveLogTooltip" xml:space="preserve"><value>Обновляется автоматически.</value></data>
+  <data name="ExportLog" xml:space="preserve"><value>Экспорт лога</value></data>
+  <data name="ExportLogTooltip" xml:space="preserve"><value>Сохранить текущий файл журнала.</value></data>
+  <data name="ExportLogTitle" xml:space="preserve"><value>Сохранить журнал</value></data>
+  <data name="LogExported" xml:space="preserve"><value>Журнал экспортирован</value></data>
+  <data name="LogExportError" xml:space="preserve"><value>Ошибка экспорта: {0}</value></data>
+  <data name="NoLogEntries" xml:space="preserve"><value>Записей пока нет</value></data>
+  <data name="OpenFolderError" xml:space="preserve"><value>Не удалось открыть папку данных</value></data>
+</root>

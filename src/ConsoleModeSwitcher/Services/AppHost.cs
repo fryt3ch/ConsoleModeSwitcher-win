@@ -1,0 +1,164 @@
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using ConsoleModeSwitcher.Localization;
+using ConsoleModeSwitcher.Tray;
+using ConsoleModeSwitcher.Views;
+
+namespace ConsoleModeSwitcher.Services;
+
+public sealed class AppHost
+{
+    private readonly IClassicDesktopStyleApplicationLifetime _desktop;
+
+    private AppSettings _settings = new();
+    private ConsoleModeEngine? _engine;
+    private TrayIconService? _tray;
+    private SettingsWindow? _settingsWindow;
+
+    public AppHost(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _desktop = desktop;
+    }
+
+    public void Initialize()
+    {
+        AppPaths.EnsureCreated();
+        _settings = SettingsStore.Load();
+        Localizer.Instance.SetLanguage(_settings.Language);
+        AppLogger.Info($"UI language: {Localizer.Instance.Language}.");
+
+        _engine = new ConsoleModeEngine(_settings, _settings.GameProfiles);
+        _engine.StateChanged += OnEngineStateChanged;
+
+        _tray = new TrayIconService(_engine, this);
+        _tray.Initialize();
+
+        _engine.Start();
+        AppLogger.Info("Console Mode Switcher started.");
+    }
+
+    public void OpenSettings()
+    {
+        try
+        {
+            if (_settingsWindow is not null)
+            {
+                _settingsWindow.Activate();
+                return;
+            }
+
+            var window = new SettingsWindow(
+                _settings.Clone(),
+                ApplySettingsAsync,
+                SetLanguageAsync);
+
+            window.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow = window;
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to open settings window", ex);
+        }
+    }
+
+    public async Task ApplySettingsAsync(AppSettings settings, bool autostart)
+    {
+        if (autostart != AutostartService.IsEnabled())
+        {
+            AutostartService.SetEnabled(autostart);
+        }
+
+        if (_engine is not null)
+        {
+            settings.MonitoringEnabled = _engine.CurrentState.MonitoringEnabled;
+        }
+
+        SettingsStore.Save(settings);
+        _settings = settings;
+
+        var language = Localizer.Normalize(settings.Language);
+        if (!string.Equals(Localizer.Instance.Language, language, StringComparison.Ordinal))
+        {
+            Localizer.Instance.SetLanguage(language);
+        }
+
+        if (_engine is not null)
+        {
+            await _engine.RestartAsync(settings, settings.GameProfiles).ConfigureAwait(true);
+            _tray?.UpdateState(_engine.CurrentState);
+        }
+
+        AppLogger.Info("Settings applied.");
+    }
+
+    public Task SetLanguageAsync(string language)
+    {
+        language = Localizer.Normalize(language);
+        _settings.Language = language;
+
+        SettingsStore.Save(_settings);
+        Localizer.Instance.SetLanguage(language);
+        _tray?.RefreshLocalization();
+
+        AppLogger.Info($"Language set to {language}.");
+        return Task.CompletedTask;
+    }
+
+    public async Task ToggleMonitoringAsync()
+    {
+        if (_engine is null)
+        {
+            return;
+        }
+
+        var enabled = !_engine.CurrentState.MonitoringEnabled;
+        await _engine.SetMonitoringEnabledAsync(enabled).ConfigureAwait(true);
+
+        _settings.MonitoringEnabled = enabled;
+        SettingsStore.Save(_settings);
+        _tray?.UpdateState(_engine.CurrentState);
+    }
+
+    public async Task SwitchModeAsync()
+    {
+        if (_engine is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _engine.SwitchModeAsync().ConfigureAwait(true);
+            _tray?.UpdateState(_engine.CurrentState);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to switch mode", ex);
+        }
+    }
+
+    public async Task ExitAsync()
+    {
+        AppLogger.Info("Exit requested.");
+        try
+        {
+            if (_engine is not null)
+            {
+                await _engine.StopAsync().ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Error while stopping engine", ex);
+        }
+
+        _tray?.Dispose();
+        _desktop.Shutdown();
+    }
+
+    private void OnEngineStateChanged(EngineState state)
+    {
+        Dispatcher.UIThread.Post(() => _tray?.UpdateState(state));
+    }
+}

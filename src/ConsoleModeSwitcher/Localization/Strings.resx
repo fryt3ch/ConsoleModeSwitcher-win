@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="AppName" xml:space="preserve"><value>Console Mode Switcher</value></data>
+  <data name="WindowTitle" xml:space="preserve"><value>Console Mode Switcher — Settings</value></data>
+
+  <data name="TabGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="TabTv" xml:space="preserve"><value>TV Control</value></data>
+  <data name="TabGames" xml:space="preserve"><value>Game Profiles</value></data>
+
+  <data name="SectionInterface" xml:space="preserve"><value>Interface</value></data>
+  <data name="LanguageLabel" xml:space="preserve"><value>Language</value></data>
+  <data name="LanguageTooltip" xml:space="preserve"><value>System follows the Windows display language.</value></data>
+  <data name="LangSystem" xml:space="preserve"><value>System</value></data>
+  <data name="LangRussian" xml:space="preserve"><value>Russian</value></data>
+  <data name="LangEnglish" xml:space="preserve"><value>English</value></data>
+
+  <data name="SectionMonitorProfiles" xml:space="preserve"><value>Monitor profiles</value></data>
+  <data name="ConsoleProfileLabel" xml:space="preserve"><value>Console mode profile</value></data>
+  <data name="DesktopProfileLabel" xml:space="preserve"><value>Desktop mode profile</value></data>
+  <data name="ProfileTooltip" xml:space="preserve"><value>Name of the .xml profile in the profiles folder.</value></data>
+  <data name="ProfilesDirLabel" xml:space="preserve"><value>Profiles folder</value></data>
+  <data name="ProfilesDirTooltip" xml:space="preserve"><value>Folder containing MonitorSwitcher .xml profiles.</value></data>
+  <data name="ToolLabel" xml:space="preserve"><value>MonitorSwitcher.exe</value></data>
+  <data name="ToolTooltip" xml:space="preserve"><value>Path to MonitorSwitcher.exe used to load profiles.</value></data>
+  <data name="Browse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="BrowseProfilesTitle" xml:space="preserve"><value>Select profiles folder</value></data>
+  <data name="BrowseToolTitle" xml:space="preserve"><value>Select MonitorSwitcher.exe</value></data>
+
+  <data name="SectionBehavior" xml:space="preserve"><value>Behavior</value></data>
+  <data name="GraceLabel" xml:space="preserve"><value>Pause (sec)</value></data>
+  <data name="GraceTooltip" xml:space="preserve"><value>Delay after controller disconnect before switching to Desktop Mode.</value></data>
+  <data name="WinHoldLabel" xml:space="preserve"><value>Win hold (sec)</value></data>
+  <data name="WinHoldTooltip" xml:space="preserve"><value>Hold the Win key this long to exit Console Mode.</value></data>
+  <data name="AutoSwitchLabel" xml:space="preserve"><value>Auto switch</value></data>
+  <data name="AutoSwitchTooltip" xml:space="preserve"><value>Enter Console Mode immediately when a controller connects, without waiting for the Guide button.</value></data>
+  <data name="RequireSteamLabel" xml:space="preserve"><value>Require Steam</value></data>
+  <data name="RequireSteamTooltip" xml:space="preserve"><value>Do not enter without Steam; exit when Steam or Big Picture closes.</value></data>
+  <data name="AutostartLabel" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="AutostartTooltip" xml:space="preserve"><value>Launch the app when you sign in.</value></data>
+
+  <data name="TVControlLabel" xml:space="preserve"><value>Control TV via Home Assistant</value></data>
+  <data name="TVControlTooltip" xml:space="preserve"><value>Turn the TV on/off and switch HDMI through Home Assistant.</value></data>
+  <data name="HaServerLabel" xml:space="preserve"><value>Server</value></data>
+  <data name="HaServerTooltip" xml:space="preserve"><value>Home Assistant base URL.</value></data>
+  <data name="HaTokenLabel" xml:space="preserve"><value>Token</value></data>
+  <data name="HaTokenTooltip" xml:space="preserve"><value>Long-lived access token.</value></data>
+  <data name="TvEntityLabel" xml:space="preserve"><value>TV entity</value></data>
+  <data name="TvEntityTooltip" xml:space="preserve"><value>media_player entity, e.g. media_player.tv.</value></data>
+  <data name="HdmiSourceLabel" xml:space="preserve"><value>HDMI source</value></data>
+  <data name="HdmiSourceTooltip" xml:space="preserve"><value>Value for select_source (e.g. HDMI 1). Leave empty if unsupported.</value></data>
+  <data name="HdmiUriLabel" xml:space="preserve"><value>HDMI URI</value></data>
+  <data name="HdmiUriTooltip" xml:space="preserve"><value>Deep-link URI for play_media (Android/Google TV).</value></data>
+  <data name="TvStartupLabel" xml:space="preserve"><value>Delay (sec)</value></data>
+  <data name="TvStartupTooltip" xml:space="preserve"><value>Wait after turning the TV on before switching input.</value></data>
+  <data name="TvAutoHomeLabel" xml:space="preserve"><value>Home on exit</value></data>
+  <data name="TvAutoHomeTooltip" xml:space="preserve"><value>Send HOME to the TV when leaving Console Mode.</value></data>
+  <data name="TvAutoOffLabel" xml:space="preserve"><value>Turn off on exit</value></data>
+  <data name="TvAutoOffTooltip" xml:space="preserve"><value>Turn the TV off when leaving Console Mode.</value></data>
+
+  <data name="GamesTitle" xml:space="preserve"><value>Per-game profiles</value></data>
+  <data name="GamesDescription" xml:space="preserve"><value>While Console Mode is active, the selected game uses its own monitor profile.</value></data>
+  <data name="GamesDescriptionTooltip" xml:space="preserve"><value>Rules match a Steam app id or a process name.</value></data>
+  <data name="RulesCount" xml:space="preserve"><value>Rules: {0}</value></data>
+  <data name="NoRules" xml:space="preserve"><value>No rules yet</value></data>
+  <data name="ColumnGame" xml:space="preserve"><value>Game</value></data>
+  <data name="ColumnProfile" xml:space="preserve"><value>Profile</value></data>
+  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="AddRuleTitle" xml:space="preserve"><value>Add rule</value></data>
+  <data name="SteamGameLabel" xml:space="preserve"><value>Steam game</value></data>
+  <data name="SteamGamePlaceholder" xml:space="preserve"><value>Choose an installed game…</value></data>
+  <data name="SteamGameTooltip" xml:space="preserve"><value>Installed Steam games and shortcuts.</value></data>
+  <data name="ManualProcessLabel" xml:space="preserve"><value>Or process name (non-Steam)</value></data>
+  <data name="ManualProcessPlaceholder" xml:space="preserve"><value>e.g. EldenRing.exe</value></data>
+  <data name="ManualProcessTooltip" xml:space="preserve"><value>Process name without .exe is also accepted.</value></data>
+  <data name="RuleProfilePlaceholder" xml:space="preserve"><value>Monitor profile</value></data>
+  <data name="AddButton" xml:space="preserve"><value>Add</value></data>
+  <data name="GamesFound" xml:space="preserve"><value>Games found: {0}</value></data>
+  <data name="GamesNotFound" xml:space="preserve"><value>No games found</value></data>
+  <data name="GamesSearching" xml:space="preserve"><value>Searching for Steam games…</value></data>
+  <data name="GamesError" xml:space="preserve"><value>Failed to load Steam games</value></data>
+  <data name="AddRuleNeedProfile" xml:space="preserve"><value>Specify a monitor profile.</value></data>
+  <data name="AddRuleNeedGame" xml:space="preserve"><value>Choose a Steam game or enter a process name.</value></data>
+  <data name="AddRuleUnknownGame" xml:space="preserve"><value>Could not determine the game.</value></data>
+  <data name="AddRuleAdded" xml:space="preserve"><value>Added: {0} → {1}</value></data>
+  <data name="ProcessSuffix" xml:space="preserve"><value>{0} (process)</value></data>
+
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="ResetTab" xml:space="preserve"><value>Reset tab</value></data>
+  <data name="ClearList" xml:space="preserve"><value>Clear list</value></data>
+  <data name="Saved" xml:space="preserve"><value>Saved</value></data>
+  <data name="ResetDone" xml:space="preserve"><value>Tab values reset (not saved yet).</value></data>
+  <data name="Cleared" xml:space="preserve"><value>List cleared (not saved yet).</value></data>
+  <data name="ValidationProfilesRequired" xml:space="preserve"><value>Specify Console and Desktop profiles.</value></data>
+  <data name="ValidationTokenRequired" xml:space="preserve"><value>TV Control requires a Home Assistant token.</value></data>
+  <data name="ValidationServerRequired" xml:space="preserve"><value>Specify the Home Assistant server.</value></data>
+  <data name="SaveError" xml:space="preserve"><value>Save failed: {0}</value></data>
+
+  <data name="StatusLabel" xml:space="preserve"><value>Status</value></data>
+  <data name="Enabled" xml:space="preserve"><value>On</value></data>
+  <data name="Disabled" xml:space="preserve"><value>Off</value></data>
+  <data name="ModeConsole" xml:space="preserve"><value>Console Mode</value></data>
+  <data name="ModeDesktop" xml:space="preserve"><value>Desktop Mode</value></data>
+  <data name="StatusGame" xml:space="preserve"><value>Game: {0}</value></data>
+  <data name="GoConsole" xml:space="preserve"><value>Switch to Console Mode</value></data>
+  <data name="GoDesktop" xml:space="preserve"><value>Switch to Desktop Mode</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Exit" xml:space="preserve"><value>Exit</value></data>
+
+  <data name="TabLog" xml:space="preserve"><value>Log</value></data>
+  <data name="OpenDataFolder" xml:space="preserve"><value>Data folder</value></data>
+  <data name="OpenDataFolderTooltip" xml:space="preserve"><value>Open the application data folder (%APPDATA%\ConsoleModeSwitcher).</value></data>
+  <data name="LiveLogTitle" xml:space="preserve"><value>Live log</value></data>
+  <data name="LiveLogTooltip" xml:space="preserve"><value>Updates automatically.</value></data>
+  <data name="ExportLog" xml:space="preserve"><value>Export log</value></data>
+  <data name="ExportLogTooltip" xml:space="preserve"><value>Save the current log file.</value></data>
+  <data name="ExportLogTitle" xml:space="preserve"><value>Save log</value></data>
+  <data name="LogExported" xml:space="preserve"><value>Log exported</value></data>
+  <data name="LogExportError" xml:space="preserve"><value>Export failed: {0}</value></data>
+  <data name="NoLogEntries" xml:space="preserve"><value>No log entries yet</value></data>
+  <data name="OpenFolderError" xml:space="preserve"><value>Failed to open the data folder</value></data>
+</root>

@@ -1,2 +1,8 @@
 MonitorProfileSwitcher/
-GameProfiles.json
+
+# Build output
+bin/
+obj/
+.vs/
+publish/
+*.user

@@ -1,0 +1,315 @@
+<Window
+    x:Class="ConsoleModeSwitcher.Views.SettingsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:ConsoleModeSwitcher.Localization"
+    xmlns:models="using:ConsoleModeSwitcher.Models"
+    xmlns:services="using:ConsoleModeSwitcher.Services"
+    Title="{Binding [WindowTitle], Source={x:Static loc:Localizer.Instance}}"
+    Width="960" Height="820"
+    MinWidth="760" MinHeight="620"
+    Background="Transparent"
+    WindowStartupLocation="CenterScreen">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TabControl x:Name="Tabs" Margin="16,16,16,0" SelectionChanged="Tabs_SelectionChanged">
+
+            <!-- General -->
+            <TabItem Header="{Binding [TabGeneral], Source={x:Static loc:Localizer.Instance}}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16" Spacing="14">
+
+                        <TextBlock Text="{Binding [SectionInterface], Source={x:Static loc:Localizer.Instance}}"
+                                   FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [LanguageLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [LanguageTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <ComboBox x:Name="LanguageCombo" Width="220" HorizontalAlignment="Left"
+                                      ToolTip.Tip="{Binding [LanguageTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                      SelectionChanged="LanguageCombo_SelectionChanged">
+                                <ComboBoxItem Content="{Binding [LangSystem], Source={x:Static loc:Localizer.Instance}}" />
+                                <ComboBoxItem Content="{Binding [LangRussian], Source={x:Static loc:Localizer.Instance}}" />
+                                <ComboBoxItem Content="{Binding [LangEnglish], Source={x:Static loc:Localizer.Instance}}" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding [SectionMonitorProfiles], Source={x:Static loc:Localizer.Instance}}"
+                                   FontSize="16" FontWeight="SemiBold" Margin="0,8,0,4" />
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [ConsoleProfileLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <ComboBox x:Name="ConsoleProfileCombo" IsEditable="True" HorizontalAlignment="Stretch"
+                                      ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [DesktopProfileLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <ComboBox x:Name="DesktopProfileCombo" IsEditable="True" HorizontalAlignment="Stretch"
+                                      ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [ProfilesDirLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [ProfilesDirTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ProfilesDirBox" />
+                                <Button Grid.Column="1"
+                                        Content="{Binding [Browse], Source={x:Static loc:Localizer.Instance}}"
+                                        Click="BrowseProfilesDir_Click" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [ToolLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [ToolTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ToolBox" />
+                                <Button Grid.Column="1"
+                                        Content="{Binding [Browse], Source={x:Static loc:Localizer.Instance}}"
+                                        Click="BrowseTool_Click" />
+                            </Grid>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding [SectionBehavior], Source={x:Static loc:Localizer.Instance}}"
+                                   FontSize="16" FontWeight="SemiBold" Margin="0,8,0,4" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="24">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding [GraceLabel], Source={x:Static loc:Localizer.Instance}}"
+                                           ToolTip.Tip="{Binding [GraceTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                <NumericUpDown x:Name="GracePeriodBox" Minimum="0" Maximum="86400" Increment="10" Width="170"
+                                               ToolTip.Tip="{Binding [GraceTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            </StackPanel>
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding [WinHoldLabel], Source={x:Static loc:Localizer.Instance}}"
+                                           ToolTip.Tip="{Binding [WinHoldTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                <NumericUpDown x:Name="WinHoldBox" Minimum="1" Maximum="60" Increment="1" Width="170"
+                                               ToolTip.Tip="{Binding [WinHoldTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <CheckBox x:Name="AutoSwitchCheck"
+                                  Content="{Binding [AutoSwitchLabel], Source={x:Static loc:Localizer.Instance}}"
+                                  ToolTip.Tip="{Binding [AutoSwitchTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        <CheckBox x:Name="RequireSteamCheck"
+                                  Content="{Binding [RequireSteamLabel], Source={x:Static loc:Localizer.Instance}}"
+                                  ToolTip.Tip="{Binding [RequireSteamTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        <CheckBox x:Name="AutostartCheck"
+                                  Content="{Binding [AutostartLabel], Source={x:Static loc:Localizer.Instance}}"
+                                  ToolTip.Tip="{Binding [AutostartTooltip], Source={x:Static loc:Localizer.Instance}}" />
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- TV Control -->
+            <TabItem Header="{Binding [TabTv], Source={x:Static loc:Localizer.Instance}}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16" Spacing="14">
+
+                        <CheckBox x:Name="TVControlCheck"
+                                  Content="{Binding [TVControlLabel], Source={x:Static loc:Localizer.Instance}}"
+                                  ToolTip.Tip="{Binding [TVControlTooltip], Source={x:Static loc:Localizer.Instance}}" />
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [HaServerLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [HaServerTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBox x:Name="HAServerBox" PlaceholderText="http://homeassistant.local:8123" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [HaTokenLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [HaTokenTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBox x:Name="HATokenBox" PasswordChar="●" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [TvEntityLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [TvEntityTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBox x:Name="TVEntityBox" PlaceholderText="media_player.tv" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [HdmiSourceLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [HdmiSourceTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBox x:Name="TVSourceBox" PlaceholderText="HDMI 1" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [HdmiUriLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [HdmiUriTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBox x:Name="TVHdmiUriBox" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [TvStartupLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [TvStartupTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <NumericUpDown x:Name="TVStartupBox" Minimum="0" Maximum="120" Increment="1" Width="170"
+                                           HorizontalAlignment="Left"
+                                           ToolTip.Tip="{Binding [TvStartupTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        </StackPanel>
+
+                        <CheckBox x:Name="TVAutoHomeCheck"
+                                  Content="{Binding [TvAutoHomeLabel], Source={x:Static loc:Localizer.Instance}}"
+                                  ToolTip.Tip="{Binding [TvAutoHomeTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        <CheckBox x:Name="TVAutoOffCheck"
+                                  Content="{Binding [TvAutoOffLabel], Source={x:Static loc:Localizer.Instance}}"
+                                  ToolTip.Tip="{Binding [TvAutoOffTooltip], Source={x:Static loc:Localizer.Instance}}" />
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Game Profiles -->
+            <TabItem Header="{Binding [TabGames], Source={x:Static loc:Localizer.Instance}}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16" Spacing="14">
+
+                        <TextBlock Text="{Binding [GamesTitle], Source={x:Static loc:Localizer.Instance}}"
+                                   FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding [GamesDescription], Source={x:Static loc:Localizer.Instance}}"
+                                   Foreground="Gray" TextWrapping="Wrap"
+                                   ToolTip.Tip="{Binding [GamesDescriptionTooltip], Source={x:Static loc:Localizer.Instance}}" />
+
+                        <ListBox x:Name="RulesList" MaxHeight="280">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:GameRuleItem">
+                                    <Grid ColumnSpacing="8" Margin="0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="160" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Game}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Profile}" VerticalAlignment="Center" />
+                                        <Button Grid.Column="2"
+                                                Content="{Binding [Remove], Source={x:Static loc:Localizer.Instance}}"
+                                                Click="RemoveRule_Click" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock x:Name="RuleCountText" Foreground="Gray" />
+
+                        <TextBlock Text="{Binding [AddRuleTitle], Source={x:Static loc:Localizer.Instance}}"
+                                   FontSize="16" FontWeight="SemiBold" Margin="0,8,0,0" />
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [SteamGameLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [SteamGameTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <ComboBox x:Name="SteamGameCombo" HorizontalAlignment="Stretch"
+                                      PlaceholderText="{Binding [SteamGamePlaceholder], Source={x:Static loc:Localizer.Instance}}"
+                                      ToolTip.Tip="{Binding [SteamGameTooltip], Source={x:Static loc:Localizer.Instance}}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="services:SteamGame">
+                                        <TextBlock Text="{Binding DisplayName}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding [ManualProcessLabel], Source={x:Static loc:Localizer.Instance}}"
+                                       ToolTip.Tip="{Binding [ManualProcessTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBox x:Name="ManualProcessBox"
+                                     PlaceholderText="{Binding [ManualProcessPlaceholder], Source={x:Static loc:Localizer.Instance}}" />
+                        </StackPanel>
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="RuleProfileCombo" IsEditable="True" HorizontalAlignment="Stretch"
+                                      PlaceholderText="{Binding [RuleProfilePlaceholder], Source={x:Static loc:Localizer.Instance}}"
+                                      ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <Button Grid.Column="1" Classes="accent"
+                                    Content="{Binding [AddButton], Source={x:Static loc:Localizer.Instance}}"
+                                    Click="AddRule_Click" />
+                        </Grid>
+
+                        <TextBlock x:Name="GamesStatusText" Foreground="Gray" />
+                        <TextBlock x:Name="AddStatusText" Foreground="Gray" TextWrapping="Wrap" />
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Live log -->
+            <TabItem Header="{Binding [TabLog], Source={x:Static loc:Localizer.Instance}}">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding [LiveLogTitle], Source={x:Static loc:Localizer.Instance}}"
+                                       FontSize="16" FontWeight="SemiBold"
+                                       ToolTip.Tip="{Binding [LiveLogTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBlock Text="{Binding [LiveLogTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                       Foreground="Gray" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="{Binding [ExportLog], Source={x:Static loc:Localizer.Instance}}"
+                                Click="ExportLog_Click"
+                                ToolTip.Tip="{Binding [ExportLogTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                    </Grid>
+
+                    <TextBox Grid.Row="1" x:Name="LogTextBox"
+                             Margin="0,8,0,0"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             FontFamily="Consolas"
+                             FontSize="12"
+                             VerticalAlignment="Stretch"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="1" Padding="20,12" BorderThickness="0,1,0,0" BorderBrush="#33000000">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="OpenDataFolderButton"
+                        Content="{Binding [OpenDataFolder], Source={x:Static loc:Localizer.Instance}}"
+                        Click="OpenDataFolder_Click"
+                        ToolTip.Tip="{Binding [OpenDataFolderTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                <TextBlock Grid.Column="1" x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="Firebrick" />
+                <Button x:Name="ResetButton" Grid.Column="2" Click="Reset_Click" />
+                <Button x:Name="SaveButton" Grid.Column="3" Classes="accent"
+                        Content="{Binding [Save], Source={x:Static loc:Localizer.Instance}}"
+                        Click="Save_Click" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

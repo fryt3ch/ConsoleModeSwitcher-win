@@ -1,307 +1,204 @@
-
-<h1 align="center">
-  Console Mode Switcher
-</h1>
+# Console Mode Switcher
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-✓-0078D6?style=flat-square&logo=windows" alt="Windows" />
-  <img src="https://img.shields.io/badge/PowerShell-✓-5391FE?style=flat-square&logo=powershell" alt="PowerShell" />
+  <img src="https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet" alt=".NET 10" />
+  <img src="https://img.shields.io/badge/Avalonia-12-8B44AC?style=flat-square" alt="Avalonia" />
   <img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT" />
 </p>
 
 <p align="center">
-  <b>Switch to console mode by pressing the Xbox Guide button.</b><br/>
-  Detects gamepad via PnP, waits for Guide button press, then loads the matching
-  <code>MonitorSwitcher</code> profile and launches Steam Big Picture.<br/>
-  Optionally controls your TV (power on/off, HDMI switch, home screen) via
-  <b>Home Assistant</b>.
+  <b>Switch to Console Mode by pressing the Xbox Guide button.</b><br/>
+  A background tray application that detects your gamepad, waits for the Guide button,
+  loads the matching <code>MonitorSwitcher</code> profile and launches Steam Big Picture.<br/>
+  Optionally controls your TV (power, HDMI input, home screen) through <b>Home Assistant</b>.
 </p>
 
-<p align="center">
-  <b>Windows only.</b>
-</p>
-
-<img width="1194" height="669" alt="image" src="https://github.com/user-attachments/assets/bca02555-2514-4de9-b72b-7f92a830d520" />
+<p align="center"><b>Windows 10 1809+ / Windows 11 only.</b></p>
 
 ---
 
-## How It Works
+## How it works
 
-The script polls controller presence every 500ms. By default it waits for the **Xbox Guide button** press — it does **not** switch automatically on connect.
+The application runs in the system tray and polls controller presence in the background.
 
 | Event | Action |
 |-------|--------|
-| **Controller connected** | Prints detection message, waits for Guide button |
-| **Guide button pressed** | Turns on TV (if `-TVControl`), switches HDMI, loads console profile, launches Steam BPM |
-| **Controller disconnected + grace period expires** | Switches TV to home screen (if `-TVAutoHome`), turns off TV (if `-TVAutoOff`), loads desktop profile |
-| **`-AutoSwitch` flag** | Switches to console mode immediately when the controller connects (old behavior) |
-| **Win key held for 2s** | Exit Console Mode — force-switch to Desktop |
-| **`-RequireSteam` flag** | Blocks Console Mode entry while Steam isn't running; once Big Picture has opened, switches to Desktop if Steam or Big Picture closes |
-| **Mapped game launched (Console Mode)** | Loads that game's monitor profile (e.g. `1440p`) |
-| **Mapped game exits** | Restores the console profile (e.g. `2160p`) |
+| **Controller connected** | Waits for the Guide button (unless *Auto switch* is enabled) |
+| **Guide button pressed** | Turns on TV (if enabled), switches HDMI, loads the console profile, launches Steam Big Picture |
+| **Controller disconnected + grace period** | Switches TV to home screen / off (optional), loads the desktop profile |
+| **Win key held** | Exits Console Mode and returns to the desktop |
+| **Console Mode active + mapped game launched** | Loads that game's monitor profile |
+| **Mapped game exits** | Restores the console profile |
 
-> Guide button detection requires [DirectX End-User Runtime](#guide-button-support) (`xinput1_3.dll`).
-> If not installed, use `-AutoSwitch` instead.
+Everything is configured in the GUI — there are no command-line arguments (an optional
+`--settings` flag opens the settings window directly).
 
-## Dependencies
+## Installation
 
-- [**MonitorSwitcher**](https://github.com/cooolinho/monitor-profile-switcher) (`MonitorSwitcher.exe`) — loads and saves monitor configurations. Download from [SourceForge](https://sourceforge.net/projects/monitorswitcher/).
-- Monitor profiles (`.xml`) saved via MonitorSwitcherGUI — one for console mode, one for desktop.
-- **Home Assistant** (optional) — if you want TV power/HDMI/home-screen control. Requires a [long-lived access token](https://www.home-assistant.io/docs/authentication/#your-account-profile).
+Download the self-contained release archive, extract it anywhere and run
+`ConsoleModeSwitcher.exe`. Nothing else needs to be installed — the .NET runtime and
+Avalonia are bundled (no Windows App SDK required).
 
-## Parameters
+Keep the `MonitorProfileSwitcher` folder next to the executable, or point to
+`MonitorSwitcher.exe` in **Settings → General**.
 
-### Core
+## Tray menu
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `ConsoleMode` | `string` | `TV` | Profile name for console mode (without `.xml`) |
-| `DesktopMode` | `string` | `Desktop` | Profile name for desktop mode (without `.xml`) |
-| `ProfilesDir` | `string` | `$env:APPDATA\MonitorSwitcher\Profiles` | Folder containing `.xml` profiles |
-| `Tool` | `string` | `.\MonitorProfileSwitcher\MonitorSwitcher.exe` | Path to `MonitorSwitcher.exe` |
-| `GameProfileConfig` | `string` | `.\GameProfiles.json` | JSON file with per-game monitor profile rules |
+Right-click the tray icon:
 
-| `GracePeriodSeconds` | `int` | `300` | Seconds to wait before switching to desktop after disconnect |
-| `WinHoldSeconds` | `int` | `2` | Seconds to hold Win key to exit Console Mode |
-| `RequireSteam` | `switch` | `✗` | Require Steam to be running to enter Console Mode; auto-exit to Desktop if Steam or Big Picture closes |
+1. **Status: On / Off** — enables or disables the automatic switching logic.
+   Turning it off while in Console Mode restores the desktop profile first.
+2. **Switch to Console Mode / Desktop Mode** — manually switch to the other mode
+   (the label reflects the current mode).
+3. **Settings** — open the settings window.
+4. **Exit** — stop the app (restores the desktop profile if needed).
 
-### Guide Button
+Left-click the tray icon to open settings. The tooltip shows the current state.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `AutoSwitch` | `switch` | `✗` | Switch to console mode immediately on controller connect (disables guide button wait) |
+## Settings
 
-### TV Control (Home Assistant)
+The UI is available in **Russian** and **English**. By default it follows the Windows
+display language; you can pick a language in **Settings → General → Interface**.
+Changing the language applies immediately and is saved automatically.
 
-All require `-TVControl` to be set.
+Hover over labels for short explanations — details live in tooltips to keep the form compact.
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `TVControl` | `switch` | `✗` | Enable TV control via Home Assistant |
-| `HAServer` | `string` | `http://homeassistant.local:8123` | Home Assistant server URL |
-| `HAToken` | `string` | *required* | HA long-lived access token |
-| `TVEntity` | `string` | `media_player.tv` | HA entity ID of your TV |
-| `TVSource` | `string` | — | HDMI input name for `select_source` (e.g. `"HDMI 1"`) |
-| `TVHdmiUri` | `string` | — | Deep-link URI for `play_media` HDMI switch (Android TV fallback) |
-| `TVStartupSeconds` | `int` | `5` | Delay after TV power-on before proceeding |
-| `TVAutoHome` | `switch` | `✗` | Switch TV to home screen via `remote.send_command HOME` on exit |
-| `TVAutoOff` | `switch` | `✗` | Turn off TV on exit |
+### General
+- **Interface** — language (System / Russian / English)
+- Console / Desktop monitor profile (picked from `*.xml` in the profiles folder, or typed manually)
+- Profiles folder and path to `MonitorSwitcher.exe`
+- Grace period (seconds) and Win-key hold time
+- Auto switch on controller connect, Require Steam
+- **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
 
-## Creating Profiles
+Profile lists refresh automatically every second while the tab is open.
 
-### Prerequisite
-Launch **MonitorSwitcherGUI.exe** — it runs in the system tray. All profiles are saved via its tray menu.
+The **Data folder** button (bottom-left) opens `%APPDATA%\ConsoleModeSwitcher` in Explorer.
 
-### Desktop Profile
-1. Open **Windows display settings** (`Win + P` → *Extend* or *Duplicate* as desired)
-2. Disable the TV display (select it → *Disconnect this display*)
-3. Arrange your working monitors, set resolution, refresh rate, orientation
-4. Right-click **MonitorSwitcherGUI** in the tray → *Save current configuration*
-5. Name it `Desktop` (or match your `-DesktopMode` parameter)
-6. Click *Save*
+### TV Control
+- Home Assistant server and long-lived access token
+- TV entity, HDMI source and/or HDMI deep-link URI
+- Delay after TV power-on, switch to home screen / turn off on exit
 
-### Console Profile
-1. Open **Windows display settings** again
-2. Enable the TV, set its resolution and refresh rate (e.g. 3840×2160 @ 60 Hz)
-3. **Make the TV the primary display** (select it → check *Make this my main display*)
-4. Disable your working monitors
-5. Right-click **MonitorSwitcherGUI** → *Save current configuration*
-6. Name it `TV_2K_60` (or match your `-ConsoleMode` parameter)
-7. Click *Save*
+> TV Control requires a token. Android/Google TV integrations usually do not support
+> `select_source`; use the HDMI URI (`play_media`) instead.
 
-### Verify
-Right-click **MonitorSwitcherGUI** → *Load configuration* — both profiles should appear in the list. Select each to verify the switch works.
+### Game Profiles
+Per-game monitor profiles. While Console Mode is active, the app watches Steam's
+`RunningAppID` and, for non-Steam games, process names.
 
-> Profiles are saved as `.xml` files in `%APPDATA%\MonitorSwitcher\Profiles\` by default.
+- Pick a game from the **Steam game** dropdown (installed games and non-Steam shortcuts
+  are discovered automatically) — this creates an `appid:<id>` rule.
+- Or type a process name (e.g. `EldenRing.exe`) for games started outside Steam.
+- Choose the monitor profile and press **Add**. Remove rules with **Remove**.
 
-## Per-game resolution profiles
-
-While Console/TV mode is active you can make specific games use a different
-MonitorSwitcher profile (e.g. `1440p` instead of `2160p`). The running script
-watches Steam's `RunningAppID` and, for non-Steam games, process names. When a
-mapped game starts it loads the game profile; when the game exits it restores the
-console profile.
-
-Rules live in `GameProfiles.json` next to the script (override with
-`-GameProfileConfig`):
+Rules are stored in `config.json` under `gameProfiles`:
 
 ```json
 {
-  "appid:730": "1440p",
-  "SomeNonSteamGame.exe": "1440p",
-  "EldenRing": "1440p"
+  "language": "system",
+  "consoleMode": "TV_4K_120",
+  "gameProfiles": {
+    "appid:1091500": "1440p",
+    "EldenRing": "1440p"
+  }
 }
 ```
 
-- `appid:<id>` matches a Steam game by app id.
-- Any other key is a process name, case-insensitive; `.exe` is optional. Use
-  this for non-Steam games, including shortcuts launched through Steam or games
-  started outside Steam.
-- The value is the MonitorSwitcher profile name (without `.xml`).
+The Steam list refreshes automatically every second while the tab is open (incremental:
+only changed `appmanifest` files are re-read). Game profiles are only applied in Console
+Mode. Create the referenced monitor profile first (e.g. a `1440p` profile with the TV set
+to 2560×1440).
 
-See [Finding app IDs](#finding-app-ids) for ways to get an app id.
+Older versions stored rules in a separate `GameProfiles.json`. On first launch it is
+imported into `config.json` and then deleted.
 
-Game profiles are only applied in Console/TV mode. Create the referenced profile
-first (see [Creating Profiles](#creating-profiles)) — e.g. save a `1440p`
-profile with the TV set to 2560×1440.
+### Log
+The rightmost **Log** tab shows a live view of the current log (last 2000 lines, refreshed
+automatically). **Export log** saves the current `app.log` to a file of your choice.
+Green status messages disappear after 3 seconds; errors stay until the next action.
 
-## Finding app IDs
+## Files and logs
 
-Use the helper script to list installed Steam games and non-Steam shortcuts with
-their app ids:
+| Path | Purpose |
+|------|---------|
+| `%APPDATA%\ConsoleModeSwitcher\config.json` | Application settings and per-game rules |
+| `%APPDATA%\ConsoleModeSwitcher\logs\app.log` | Log file |
 
-```powershell
-.\Get-SteamAppIds.ps1
-```
+A legacy `GameProfiles.json` is imported into `config.json` on first launch and removed.
 
-Example output:
+## Creating monitor profiles
 
-```text
-     AppID Name                                   Source
-     ----- ----                                   ------
-4131818876 Minecraft: Java Edition                 Shortcut
-2678732645 The Legend of Zelda: Breath of the Wild Shortcut
-   1091500 Cyberpunk 2077                          Steam
-    413150 Stardew Valley                          Steam
-```
+Use **MonitorSwitcherGUI.exe** (ships with MonitorSwitcher, runs in the tray):
 
-Take the `AppID` value for an `appid:<id>` rule:
+1. Configure Windows display settings for the desired layout.
+2. Right-click **MonitorSwitcherGUI** → *Save current configuration*.
+3. Name it `Console` / `Desktop` (or any name you use in Settings).
 
-```json
-{
-  "appid:1091500": "1440p"
-}
-```
+Profiles are saved as `.xml` in `%APPDATA%\MonitorSwitcher\Profiles\` by default.
 
-- Installed Steam games are read from every library listed in
-  `steamapps\libraryfolders.vdf`.
-- Non-Steam shortcuts come from the active user's
-  `userdata\<id>\config\shortcuts.vdf`; their app id is shown as an unsigned
-  number.
-- While a game is running, Steam stores its id in
-  `HKCU\Software\Valve\Steam\RunningAppID`:
-  ```powershell
-  (Get-ItemProperty HKCU:\Software\Valve\Steam).RunningAppID
-  ```
-  A negative value is the same id as unsigned; add `4294967296` (the switcher
-  does this conversion automatically).
-- Only installed games and shortcuts are available locally. For an uninstalled
-  game, look it up on [SteamDB](https://steamdb.info/) or the store page
-  (`https://store.steampowered.com/app/<id>`).
-- Add `-AsObject` to return plain objects for filtering, e.g. shortcuts only:
-  ```powershell
-  .\Get-SteamAppIds.ps1 -AsObject | Where-Object Source -eq 'Shortcut' | Format-Table -AutoSize
-  ```
+## Home Assistant setup
 
-## Usage
+1. In your HA profile, create a **Long-Lived Access Token** and paste it into Settings.
+2. Find the TV entity in **Developer Tools → States** (e.g. `media_player.living_room_tv`).
+3. For HDMI switching on Android/Google TV, use the deep-link URI with `play_media`.
+   Known TCL Google TV URIs:
 
-```powershell
-# Default: wait for Guide button, no TV control
-.\ConsoleModeSwitcher.ps1
+   | Input | URI |
+   |-------|-----|
+   | HDMI 1 | `content://android.media.tv/passthrough/com.tcl.tvinput%2F.passthroughinput.TvPassThroughService%2FHW1413744128` |
+   | HDMI 2 | `content://android.media.tv/passthrough/com.tcl.tvinput%2F.passthroughinput.TvPassThroughService%2FHW1413744129` |
+   | HDMI 3 | `content://android.media.tv/passthrough/com.tcl.tvinput%2F.passthroughinput.TvPassThroughService%2FHW1413744130` |
 
-# Old behavior: auto-switch on controller connect
-.\ConsoleModeSwitcher.ps1 -AutoSwitch
+   Find your own URI with `adb shell dumpsys tv input`.
+4. "Home on exit" uses `remote.send_command` with `HOME`; the remote entity is derived
+   from the media player entity (`media_player.x` → `remote.x`).
 
-# With per-game resolution profiles
-.\ConsoleModeSwitcher.ps1 -GameProfileConfig ".\GameProfiles.json"
+## Guide button support
 
-# Full setup: Guide button + TV on/off + home screen on exit
-.\ConsoleModeSwitcher.ps1 `
-    -TVControl -HAToken "eyJhbGci..." `
-    -TVEntity "media_player.googletv4948" `
-    -TVHdmiUri "content://android.media.tv/passthrough/com.tcl.tvinput%2F...HW1413744128" `
-    -TVAutoHome -TVAutoOff
+The Guide button is read through the undocumented `XInputGetState` ordinal #100 in
+`xinput1_3.dll`, which is part of the
+[DirectX End-User Runtime (June 2010)](https://www.microsoft.com/en-us/download/details.aspx?id=8109).
 
-# With explicit HDMI source (select_source in HA)
-.\ConsoleModeSwitcher.ps1 `
-    -TVControl -HAToken "eyJhbGci..." `
-    -TVEntity "media_player.living_room_tv" `
-    -TVSource "HDMI 1" -TVAutoHome -TVAutoOff
-```
+If the Guide button does not work, install the DirectX runtime or enable
+*Auto switch* in Settings.
 
-## TV Control Setup
+## Build from source
 
-### 1. Get a Home Assistant token
-
-1. Open your **HA profile** (icon in bottom-left corner)
-2. Scroll to **Long-Lived Access Tokens** → **Create Token**
-3. Give it a name (e.g. `"Console Mode Switcher"`) → **OK**
-4. Copy the token — it is shown **only once**
-
-### 2. Find your TV entity
-
-1. In HA: **Developer Tools** → **States**
-2. Filter by `media_player.` — find your TV's entity ID
-3. Example: `media_player.googletv4948`, `media_player.living_room_tv`
-
-### 3. HDMI switching (Android / Google TV)
-
-Most Android TV integrations in HA do **not** support `select_source`. Use `-TVHdmiUri`
-with a deep-link URI to switch HDMI inputs.
-
-#### Known HDMI URIs
-
-Use these with `-TVHdmiUri`. If your TV model isn't listed, find the URI by running
-`adb shell dumpsys tv input` on your Android TV device.
-
-**TCL Google TV**
-
-| Input | URI |
-|-------|-----|
-| HDMI 1 | `content://android.media.tv/passthrough/com.tcl.tvinput%2F.passthroughinput.TvPassThroughService%2FHW1413744128` |
-| HDMI 2 | `content://android.media.tv/passthrough/com.tcl.tvinput%2F.passthroughinput.TvPassThroughService%2FHW1413744129` |
-| HDMI 3 | `content://android.media.tv/passthrough/com.tcl.tvinput%2F.passthroughinput.TvPassThroughService%2FHW1413744130` |
-
-### 4. Home screen on exit (`-TVAutoHome`)
-
-Uses `remote.send_command` with `HOME` command. The remote entity is derived automatically from `-TVEntity` by replacing `media_player.` with `remote.` (e.g. `media_player.googletv4948` → `remote.googletv4948`).
-
-## Guide Button Support
-
-The guide button (central Xbox button) is detected via the **undocumented** `XInputGetState` at ordinal #100 in `xinput1_3.dll`.
-
-This DLL is part of the [DirectX End-User Runtime (June 2010)](https://www.microsoft.com/en-us/download/details.aspx?id=8109).
-
-**If the guide button doesn't work:**
-- Install the DirectX Runtime from the link above
-- Or use `-AutoSwitch` to revert to auto-switch-on-connect behavior
-
-## Auto-start via Task Scheduler
-
-### PowerShell (one-liner)
+Requires the .NET 10 SDK (Windows).
 
 ```powershell
-$exePath = "C:\Path\To\powershell.exe"
-$args = "-WindowStyle Hidden -File `"C:\Path\To\ConsoleModeSwitcher.ps1`""
-
-$action = New-ScheduledTaskAction -Execute $exePath -Argument $args
-$trigger = New-ScheduledTaskTrigger -AtLogOn
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType InteractiveToken -RunLevel Highest
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]0)
-
-Register-ScheduledTask -TaskName ConsoleModeSwitcher -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force
+dotnet build src/ConsoleModeSwitcher/ConsoleModeSwitcher.csproj -c Release
 ```
 
-Replace paths with the actual absolute paths to your script and PowerShell.
+Self-contained, trimmed distribution (users install nothing):
 
-## Extra
+```powershell
+dotnet publish src/ConsoleModeSwitcher/ConsoleModeSwitcher.csproj `
+  -c Release -r win-x64 `
+  --self-contained true `
+  -p:PublishSingleFile=false `
+  -o publish
+```
 
-### Disabling Steam Big Picture intro video
+Result: about **47 MB** unpacked / **~20 MB** zipped. Trimming is enabled for Release in
+the project; use `-p:PublishTrimmed=false` if you need to disable it.
 
-1. Execute commands:
+Zip the `publish` folder and distribute it.
+
+## Extra: disable the Steam Big Picture intro video
 
 ```powershell
 $steamPath = "C:\Program Files (x86)\Steam"
 $blankIntroUrl = "https://github.com/fryt3ch/ConsoleModeSwitcher-win/releases/download/Extra/bigpicture_startup_blank.webm"
-
 $moviesPath = "$steamPath\config\uioverrides\movies"
 
 New-Item -ItemType Directory -Path $moviesPath -Force -ErrorAction SilentlyContinue
-
 Invoke-WebRequest -Uri $blankIntroUrl -OutFile "$moviesPath\bigpicture_startup.webm"
 ```
 
-2. Restart Steam.
+Restart Steam afterwards.
 
 ## License
 
