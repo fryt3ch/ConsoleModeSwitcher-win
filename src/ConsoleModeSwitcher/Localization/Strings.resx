@@ -30,7 +30,7 @@
   <data name="SectionMonitorProfiles" xml:space="preserve"><value>Monitor profiles</value></data>
   <data name="ConsoleProfileLabel" xml:space="preserve"><value>Console mode profile</value></data>
   <data name="DesktopProfileLabel" xml:space="preserve"><value>Desktop mode profile</value></data>
-  <data name="ProfileTooltip" xml:space="preserve"><value>Name of the .xml profile in the profiles folder.</value></data>
+  <data name="ProfileTooltip" xml:space="preserve"><value>Name of the display profile.</value></data>
   <data name="ProfilesDirLabel" xml:space="preserve"><value>Profiles folder</value></data>
   <data name="ProfilesDirTooltip" xml:space="preserve"><value>Folder containing MonitorSwitcher .xml profiles.</value></data>
   <data name="ToolLabel" xml:space="preserve"><value>MonitorSwitcher.exe</value></data>
@@ -131,4 +131,46 @@
   <data name="LogExportError" xml:space="preserve"><value>Export failed: {0}</value></data>
   <data name="NoLogEntries" xml:space="preserve"><value>No log entries yet</value></data>
   <data name="OpenFolderError" xml:space="preserve"><value>Failed to open the data folder</value></data>
+
+  <data name="TabProfiles" xml:space="preserve"><value>Profiles</value></data>
+  <data name="ProfilesTitle" xml:space="preserve"><value>Display profiles</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Create a profile from the current layout, then assign it to Console or Desktop mode.</value></data>
+  <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Profiles are stored in %APPDATA%\ConsoleModeSwitcher\profiles. Hover over a profile to see its parameters.</value></data>
+  <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Profile name</value></data>
+  <data name="CreateFromCurrent" xml:space="preserve"><value>Create from current</value></data>
+  <data name="CreateFromCurrentTooltip" xml:space="preserve"><value>Capture the current display configuration as a new profile.</value></data>
+  <data name="RenameProfile" xml:space="preserve"><value>Rename</value></data>
+  <data name="RenameProfileTooltip" xml:space="preserve"><value>Rename the selected profile. Profiles in use cannot be renamed.</value></data>
+  <data name="DeleteProfile" xml:space="preserve"><value>Delete</value></data>
+  <data name="DeleteProfileTooltip" xml:space="preserve"><value>Delete the selected profile. Profiles in use cannot be deleted.</value></data>
+  <data name="ApplyProfile" xml:space="preserve"><value>Apply</value></data>
+  <data name="ApplyProfileTooltip" xml:space="preserve"><value>Apply the selected profile to the displays now.</value></data>
+  <data name="ProfileCreated" xml:space="preserve"><value>Profile created</value></data>
+  <data name="ProfileRenamed" xml:space="preserve"><value>Profile renamed</value></data>
+  <data name="ProfileDeleted" xml:space="preserve"><value>Profile deleted</value></data>
+  <data name="ProfileApplied" xml:space="preserve"><value>Profile applied</value></data>
+  <data name="ProfileNameRequired" xml:space="preserve"><value>Enter a profile name.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>The profile name is invalid.</value></data>
+  <data name="ProfileExists" xml:space="preserve"><value>A profile with this name already exists.</value></data>
+  <data name="ProfileNotFound" xml:space="preserve"><value>Profile not found: {0}</value></data>
+  <data name="ProfileInUse" xml:space="preserve"><value>The profile is in use. Reassign it first.</value></data>
+  <data name="ProfileCaptureFailed" xml:space="preserve"><value>Failed to capture the current display configuration.</value></data>
+  <data name="ProfileSaveFailed" xml:space="preserve"><value>Failed to save the profile.</value></data>
+  <data name="ProfileReadFailed" xml:space="preserve"><value>Failed to read the profile.</value></data>
+  <data name="ProfileApplyFailed" xml:space="preserve"><value>Failed to apply the profile.</value></data>
+  <data name="ProfileRenameFailed" xml:space="preserve"><value>Failed to rename the profile.</value></data>
+  <data name="ProfileDeleteFailed" xml:space="preserve"><value>Failed to delete the profile.</value></data>
+  <data name="SelectProfile" xml:space="preserve"><value>Select a profile first.</value></data>
+  <data name="ProfileTooltipHeader" xml:space="preserve"><value>Profile: {0}</value></data>
+  <data name="ProfileTooltipDisplays" xml:space="preserve"><value>Displays: {0}</value></data>
+  <data name="ProfileTooltipDisplayN" xml:space="preserve"><value>Display {0}</value></data>
+  <data name="ProfileTooltipDisplayTitle" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ProfileTooltipMode" xml:space="preserve"><value>{0}×{1} @ {2} Hz</value></data>
+  <data name="ProfileTooltipPosition" xml:space="preserve"><value>position ({0}, {1})</value></data>
+  <data name="ProfileTooltipPrimary" xml:space="preserve"><value>primary</value></data>
+  <data name="ProfileTooltipPixelFormat" xml:space="preserve"><value>format {0}</value></data>
+  <data name="ProfileTooltipPixelClock" xml:space="preserve"><value>pixel clock {0} MHz</value></data>
+  <data name="ProfileTooltipEdid" xml:space="preserve"><value>EDID {0}</value></data>
+  <data name="ProfileTooltipNoDisplays" xml:space="preserve"><value>No active displays</value></data>
+  <data name="ProfileTooltipReadError" xml:space="preserve"><value>Could not read the profile.</value></data>
 </root>

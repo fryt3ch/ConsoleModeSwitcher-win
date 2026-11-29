@@ -27,6 +27,11 @@ public sealed class AppHost
         Localizer.Instance.SetLanguage(_settings.Language);
         AppLogger.Info($"UI language: {Localizer.Instance.Language}.");
 
+        if (DisplayProfileStore.EnsureDesktopProfile(_settings))
+        {
+            SettingsStore.Save(_settings);
+        }
+
         _engine = new ConsoleModeEngine(_settings, _settings.GameProfiles);
         _engine.StateChanged += OnEngineStateChanged;
 

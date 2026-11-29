@@ -10,7 +10,7 @@
 <p align="center">
   <b>Switch to Console Mode by pressing the Xbox Guide button.</b><br/>
   A background tray application that detects your gamepad, waits for the Guide button,
-  loads the matching <code>MonitorSwitcher</code> profile and launches Steam Big Picture.<br/>
+  applies the matching display profile and launches Steam Big Picture.<br/>
   Optionally controls your TV (power, HDMI input, home screen) through <b>Home Assistant</b>.
 </p>
 
@@ -40,8 +40,7 @@ Download the self-contained release archive, extract it anywhere and run
 `ConsoleModeSwitcher.exe`. Nothing else needs to be installed — the .NET runtime and
 Avalonia are bundled (no Windows App SDK required).
 
-Keep the `MonitorProfileSwitcher` folder next to the executable, or point to
-`MonitorSwitcher.exe` in **Settings → General**.
+Display profiles are managed by the app itself — no extra tools are required.
 
 ## Tray menu
 
@@ -66,13 +65,13 @@ Hover over labels for short explanations — details live in tooltips to keep th
 
 ### General
 - **Interface** — language (System / Russian / English)
-- Console / Desktop monitor profile (picked from `*.xml` in the profiles folder, or typed manually)
-- Profiles folder and path to `MonitorSwitcher.exe`
+- Console / Desktop display profile (picked from the profiles list)
 - Grace period (seconds) and Win-key hold time
 - Auto switch on controller connect, Require Steam
 - **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
 
-Profile lists refresh automatically every second while the tab is open.
+Profile lists refresh automatically every second while the tab is open. Console and
+Desktop profiles must exist before saving.
 
 The **Data folder** button (bottom-left) opens `%APPDATA%\ConsoleModeSwitcher` in Explorer.
 
@@ -108,11 +107,26 @@ Rules are stored in `config.json` under `gameProfiles`:
 
 The Steam list refreshes automatically every second while the tab is open (incremental:
 only changed `appmanifest` files are re-read). Game profiles are only applied in Console
-Mode. Create the referenced monitor profile first (e.g. a `1440p` profile with the TV set
+Mode. Create the referenced display profile first (e.g. a `1440p` profile with the TV set
 to 2560×1440).
 
-Older versions stored rules in a separate `GameProfiles.json`. On first launch it is
-imported into `config.json` and then deleted.
+### Profiles
+Display profiles are stored in `%APPDATA%\ConsoleModeSwitcher\profiles` as JSON files and
+capture the full Windows display configuration (topology, positions, resolution, refresh
+rate, rotation, scaling, primary display, active outputs and monitor identity).
+
+- **Create from current** — capture the current layout under the entered name.
+- **Rename** / **Delete** — manage profiles. Profiles used by Console/Desktop or a game
+  rule cannot be renamed or deleted until they are reassigned.
+- **Apply** — apply the selected profile immediately.
+- Hover over a profile to see its parameters (monitors, resolution, refresh rate,
+  position, primary display, pixel format, pixel clock and EDID).
+
+On first launch, if no profiles exist, the app creates a **Desktop** profile from the
+current displays. A Console profile is not created automatically — create it yourself
+and assign it in General. Console Mode is blocked until that profile exists.
+
+Existing MonitorSwitcher XML profiles are not imported.
 
 ### Log
 The rightmost **Log** tab shows a live view of the current log (last 2000 lines, refreshed
@@ -124,19 +138,17 @@ Green status messages disappear after 3 seconds; errors stay until the next acti
 | Path | Purpose |
 |------|---------|
 | `%APPDATA%\ConsoleModeSwitcher\config.json` | Application settings and per-game rules |
+| `%APPDATA%\ConsoleModeSwitcher\profiles\*.json` | Display profiles |
 | `%APPDATA%\ConsoleModeSwitcher\logs\app.log` | Log file |
 
-A legacy `GameProfiles.json` is imported into `config.json` on first launch and removed.
-
-## Creating monitor profiles
-
-Use **MonitorSwitcherGUI.exe** (ships with MonitorSwitcher, runs in the tray):
+## Creating display profiles
 
 1. Configure Windows display settings for the desired layout.
-2. Right-click **MonitorSwitcherGUI** → *Save current configuration*.
-3. Name it `Console` / `Desktop` (or any name you use in Settings).
+2. Open **Settings → Profiles**, enter a name and press **Create from current**.
+3. Assign the profile to Console or Desktop mode in **General** and press **Save**.
 
-Profiles are saved as `.xml` in `%APPDATA%\MonitorSwitcher\Profiles\` by default.
+DPI scaling and HDR state are not part of the profile (the same scope as the Windows
+CCD display configuration).
 
 ## Home Assistant setup
 
@@ -182,7 +194,7 @@ dotnet publish src/ConsoleModeSwitcher/ConsoleModeSwitcher.csproj `
   -o publish
 ```
 
-Result: about **47 MB** unpacked / **~20 MB** zipped. Trimming is enabled for Release in
+Result: about **46 MB** unpacked / **~20 MB** zipped. Trimming is enabled for Release in
 the project; use `-p:PublishTrimmed=false` if you need to disable it.
 
 Zip the `publish` folder and distribute it.

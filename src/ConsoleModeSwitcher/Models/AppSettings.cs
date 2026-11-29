@@ -6,13 +6,6 @@ public sealed class AppSettings
     public string ConsoleMode { get; set; } = "TV";
     public string DesktopMode { get; set; } = "Desktop";
 
-    public string ProfilesDir { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MonitorSwitcher",
-        "Profiles");
-
-    public string Tool { get; set; } = Path.Combine("MonitorProfileSwitcher", "MonitorSwitcher.exe");
-
     public Dictionary<string, string> GameProfiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public int GracePeriodSeconds { get; set; } = 300;

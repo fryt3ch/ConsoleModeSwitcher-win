@@ -446,22 +446,22 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
                 return;
             }
 
-            var profilePath = Path.Combine(_settings.ProfilesDir, target.Value.Profile + ".xml");
-            if (!File.Exists(profilePath))
+            if (!DisplayProfileStore.Exists(target.Value.Profile))
             {
-                AppLogger.Warn($"Game profile not found: {profilePath}");
+                AppLogger.Warn($"Game profile not found: {target.Value.Profile}");
                 _activeGameProfile = target.Value.Profile;
                 _activeGameKey = target.Value.Key;
                 PublishState();
                 return;
             }
 
-            AppLogger.Info($"Game detected: {target.Value.Key} - loading profile {target.Value.Profile}.");
-            await MonitorSwitcherRunner
-                .LoadProfileAsync(_settings.Tool, _settings.ProfilesDir, target.Value.Profile, cancellationToken)
-                .ConfigureAwait(false);
+            AppLogger.Info($"Game detected: {target.Value.Key} - applying profile {target.Value.Profile}.");
+            if (!DisplayProfileStore.TryApply(target.Value.Profile, out var gameProfileError))
+            {
+                AppLogger.Warn($"Failed to apply game profile '{target.Value.Profile}': {gameProfileError}");
+            }
 
-            await DelayAsync(2000, cancellationToken).ConfigureAwait(false);
+            await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
             _activeGameProfile = target.Value.Profile;
             _activeGameKey = target.Value.Key;
             PublishState();
@@ -469,11 +469,12 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         else if (_activeGameProfile is not null)
         {
             AppLogger.Info($"Game exited - restoring profile {_settings.ConsoleMode}.");
-            await MonitorSwitcherRunner
-                .LoadProfileAsync(_settings.Tool, _settings.ProfilesDir, _settings.ConsoleMode, cancellationToken)
-                .ConfigureAwait(false);
+            if (!DisplayProfileStore.TryApply(_settings.ConsoleMode, out var restoreError))
+            {
+                AppLogger.Warn($"Failed to restore console profile '{_settings.ConsoleMode}': {restoreError}");
+            }
 
-            await DelayAsync(2000, cancellationToken).ConfigureAwait(false);
+            await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
             _activeGameProfile = null;
             _activeGameKey = null;
             PublishState();
@@ -523,6 +524,12 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         _activeGameProfile = null;
         _activeGameKey = null;
 
+        if (!DisplayProfileStore.Exists(_settings.ConsoleMode))
+        {
+            AppLogger.Warn($"Console mode profile not found: {_settings.ConsoleMode}. Create it on the Profiles tab.");
+            return false;
+        }
+
         if (_settings.RequireSteam && !RuntimeChecks.IsSteamRunning())
         {
             AppLogger.Warn("Steam is not running - Console Mode blocked (RequireSteam).");
@@ -567,15 +574,17 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             }
         }
 
-        AppLogger.Info($"Loading profile: {_settings.ConsoleMode}");
-        await MonitorSwitcherRunner
-            .LoadProfileAsync(_settings.Tool, _settings.ProfilesDir, _settings.ConsoleMode, cancellationToken)
-            .ConfigureAwait(false);
+        AppLogger.Info($"Applying profile: {_settings.ConsoleMode}");
+        if (!DisplayProfileStore.TryApply(_settings.ConsoleMode, out var consoleProfileError))
+        {
+            AppLogger.Warn($"Failed to apply console profile '{_settings.ConsoleMode}': {consoleProfileError}");
+            return false;
+        }
 
-        await DelayAsync(2000, cancellationToken).ConfigureAwait(false);
+        await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
 
         AppLogger.Info("Launching Steam Big Picture...");
-        MonitorSwitcherRunner.OpenSteamBigPicture();
+        SteamLauncher.OpenBigPicture();
 
         _mode = EngineMode.Console;
         PublishState();
@@ -593,7 +602,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         if (RuntimeChecks.IsSteamBigPictureRunning())
         {
             AppLogger.Info("Closing Steam Big Picture...");
-            MonitorSwitcherRunner.CloseSteamBigPicture();
+            SteamLauncher.CloseBigPicture();
         }
 
         if (_settings.TVControl)
@@ -614,12 +623,13 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             }
         }
 
-        AppLogger.Info($"Loading profile: {_settings.DesktopMode}");
-        await MonitorSwitcherRunner
-            .LoadProfileAsync(_settings.Tool, _settings.ProfilesDir, _settings.DesktopMode, cancellationToken)
-            .ConfigureAwait(false);
+        AppLogger.Info($"Applying profile: {_settings.DesktopMode}");
+        if (!DisplayProfileStore.TryApply(_settings.DesktopMode, out var desktopProfileError))
+        {
+            AppLogger.Warn($"Failed to apply desktop profile '{_settings.DesktopMode}': {desktopProfileError}");
+        }
 
-        await DelayAsync(2000, cancellationToken).ConfigureAwait(false);
+        await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
 
         _mode = EngineMode.Desktop;
         PublishState();

@@ -20,7 +20,7 @@
         <TabControl x:Name="Tabs" Margin="16,16,16,0" SelectionChanged="Tabs_SelectionChanged">
 
             <!-- General -->
-            <TabItem Header="{Binding [TabGeneral], Source={x:Static loc:Localizer.Instance}}">
+            <TabItem x:Name="GeneralTab" Header="{Binding [TabGeneral], Source={x:Static loc:Localizer.Instance}}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="16" Spacing="14">
 
@@ -56,36 +56,6 @@
                                       ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
                         </StackPanel>
 
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="{Binding [ProfilesDirLabel], Source={x:Static loc:Localizer.Instance}}"
-                                       ToolTip.Tip="{Binding [ProfilesDirTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="ProfilesDirBox" />
-                                <Button Grid.Column="1"
-                                        Content="{Binding [Browse], Source={x:Static loc:Localizer.Instance}}"
-                                        Click="BrowseProfilesDir_Click" />
-                            </Grid>
-                        </StackPanel>
-
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="{Binding [ToolLabel], Source={x:Static loc:Localizer.Instance}}"
-                                       ToolTip.Tip="{Binding [ToolTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="ToolBox" />
-                                <Button Grid.Column="1"
-                                        Content="{Binding [Browse], Source={x:Static loc:Localizer.Instance}}"
-                                        Click="BrowseTool_Click" />
-                            </Grid>
-                        </StackPanel>
-
                         <TextBlock Text="{Binding [SectionBehavior], Source={x:Static loc:Localizer.Instance}}"
                                    FontSize="16" FontWeight="SemiBold" Margin="0,8,0,4" />
 
@@ -119,7 +89,7 @@
             </TabItem>
 
             <!-- TV Control -->
-            <TabItem Header="{Binding [TabTv], Source={x:Static loc:Localizer.Instance}}">
+            <TabItem x:Name="TvTab" Header="{Binding [TabTv], Source={x:Static loc:Localizer.Instance}}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="16" Spacing="14">
 
@@ -177,7 +147,7 @@
             </TabItem>
 
             <!-- Game Profiles -->
-            <TabItem Header="{Binding [TabGames], Source={x:Static loc:Localizer.Instance}}">
+            <TabItem x:Name="GamesTab" Header="{Binding [TabGames], Source={x:Static loc:Localizer.Instance}}">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="16" Spacing="14">
 
@@ -252,8 +222,67 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- Display profiles -->
+            <TabItem x:Name="ProfilesTab" Header="{Binding [TabProfiles], Source={x:Static loc:Localizer.Instance}}">
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding [ProfilesTitle], Source={x:Static loc:Localizer.Instance}}"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   ToolTip.Tip="{Binding [ProfilesDescriptionTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        <TextBlock Text="{Binding [ProfilesDescription], Source={x:Static loc:Localizer.Instance}}"
+                                   Foreground="Gray" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <ListBox x:Name="ProfilesList" Grid.Row="1" Margin="0,8,0,8"
+                             SelectionChanged="ProfilesList_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:ProfileListItem">
+                                <Border Padding="4" HorizontalAlignment="Stretch" Background="Transparent">
+                                    <ToolTip.Tip>
+                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" MaxWidth="540" />
+                                    </ToolTip.Tip>
+                                    <TextBlock Text="{Binding Name}" />
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Grid Grid.Row="2" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBox x:Name="ProfileNameBox"
+                                 PlaceholderText="{Binding [ProfileNamePlaceholder], Source={x:Static loc:Localizer.Instance}}" />
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button Classes="accent"
+                                    Content="{Binding [CreateFromCurrent], Source={x:Static loc:Localizer.Instance}}"
+                                    Click="CreateProfile_Click"
+                                    ToolTip.Tip="{Binding [CreateFromCurrentTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <Button Content="{Binding [RenameProfile], Source={x:Static loc:Localizer.Instance}}"
+                                    Click="RenameProfile_Click"
+                                    ToolTip.Tip="{Binding [RenameProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <Button Content="{Binding [DeleteProfile], Source={x:Static loc:Localizer.Instance}}"
+                                    Click="DeleteProfile_Click"
+                                    ToolTip.Tip="{Binding [DeleteProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <Button Content="{Binding [ApplyProfile], Source={x:Static loc:Localizer.Instance}}"
+                                    Click="ApplyProfile_Click"
+                                    ToolTip.Tip="{Binding [ApplyProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
             <!-- Live log -->
-            <TabItem Header="{Binding [TabLog], Source={x:Static loc:Localizer.Instance}}">
+            <TabItem x:Name="LogTab" Header="{Binding [TabLog], Source={x:Static loc:Localizer.Instance}}">
                 <Grid Margin="16">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

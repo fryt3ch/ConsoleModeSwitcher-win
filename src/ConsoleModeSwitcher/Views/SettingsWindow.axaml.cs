@@ -31,7 +31,9 @@ public sealed partial class SettingsWindow : Window
     private bool _refreshingProfiles;
     private bool _gamesLoaded;
     private bool _logSubscribed;
-    private int _lastTabIndex;
+    private bool _refreshingProfileList;
+    private bool _suppressProfileSelection;
+    private List<ProfileListItem> _profileItems = new();
 
     public SettingsWindow(
         AppSettings settings,
@@ -62,7 +64,6 @@ public sealed partial class SettingsWindow : Window
         LoadSettings();
         _suppressLanguageChange = false;
         _initialized = true;
-        _lastTabIndex = Tabs.SelectedIndex;
         UpdateFooterActions();
     }
 
@@ -78,6 +79,7 @@ public sealed partial class SettingsWindow : Window
         _logFlushTimer.Start();
 
         RefreshProfiles();
+        RefreshProfileList();
         _ = RefreshGamesAsync();
     }
 
@@ -145,7 +147,7 @@ public sealed partial class SettingsWindow : Window
             _logLines.RemoveRange(0, _logLines.Count - MaxLogLines);
         }
 
-        if (Tabs.SelectedIndex == 3)
+        if (Tabs.SelectedItem == LogTab)
         {
             UpdateLogView(scrollToEnd: true);
         }
@@ -172,14 +174,11 @@ public sealed partial class SettingsWindow : Window
 
     private void LoadSettings()
     {
-        var profiles = ProfileCatalog.GetProfiles(_working.ProfilesDir);
+        var profiles = DisplayProfileStore.ListProfileNames();
 
         PopulateProfileCombo(ConsoleProfileCombo, profiles, _working.ConsoleMode);
         PopulateProfileCombo(DesktopProfileCombo, profiles, _working.DesktopMode);
         RuleProfileCombo.ItemsSource = new List<string>(profiles);
-
-        ProfilesDirBox.Text = _working.ProfilesDir;
-        ToolBox.Text = _working.Tool;
 
         GracePeriodBox.Value = _working.GracePeriodSeconds;
         WinHoldBox.Value = _working.WinHoldSeconds;
@@ -282,14 +281,18 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (Tabs.SelectedIndex == 0)
+        if (Tabs.SelectedItem == GeneralTab)
         {
             RefreshProfiles();
         }
-        else if (Tabs.SelectedIndex == 2)
+        else if (Tabs.SelectedItem == GamesTab)
         {
             RefreshProfiles();
             _ = RefreshGamesAsync();
+        }
+        else if (Tabs.SelectedItem == ProfilesTab)
+        {
+            RefreshProfileList();
         }
     }
 
@@ -304,26 +307,212 @@ public sealed partial class SettingsWindow : Window
 
         try
         {
-            var directory = ProfilesDirBox.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(directory))
-            {
-                directory = _working.ProfilesDir;
-            }
-
-            var profiles = ProfileCatalog.GetProfiles(directory);
+            var profiles = DisplayProfileStore.ListProfileNames();
 
             UpdateProfileCombo(ConsoleProfileCombo, profiles);
             UpdateProfileCombo(DesktopProfileCombo, profiles);
             UpdateProfileCombo(RuleProfileCombo, profiles);
+
+            UpdateComboProfileTooltip(ConsoleProfileCombo, _working.ConsoleMode);
+            UpdateComboProfileTooltip(DesktopProfileCombo, _working.DesktopMode);
+            UpdateComboProfileTooltip(RuleProfileCombo, string.Empty);
         }
         catch (Exception ex)
         {
-            AppLogger.Error("Failed to refresh monitor profiles", ex);
+            AppLogger.Error("Failed to refresh display profiles", ex);
         }
         finally
         {
             _refreshingProfiles = false;
         }
+    }
+
+    private void RefreshProfileList()
+    {
+        if (_refreshingProfileList || _isClosed)
+        {
+            return;
+        }
+
+        _refreshingProfileList = true;
+
+        try
+        {
+            var items = DisplayProfileStore.GetProfileItems();
+            if (SameProfileItems(_profileItems, items))
+            {
+                return;
+            }
+
+            var selectedName = (ProfilesList.SelectedItem as ProfileListItem)?.Name;
+
+            _suppressProfileSelection = true;
+            ProfilesList.ItemsSource = items;
+            _profileItems = items.ToList();
+
+            if (!string.IsNullOrWhiteSpace(selectedName))
+            {
+                ProfilesList.SelectedItem = items.FirstOrDefault(item =>
+                    string.Equals(item.Name, selectedName, StringComparison.OrdinalIgnoreCase));
+            }
+
+            _suppressProfileSelection = false;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to refresh the display profile list", ex);
+        }
+        finally
+        {
+            _refreshingProfileList = false;
+        }
+    }
+
+    private static bool SameProfileItems(
+        IReadOnlyList<ProfileListItem> left,
+        IReadOnlyList<ProfileListItem> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i].Name, right[i].Name, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].Summary, right[i].Summary, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void UpdateComboProfileTooltip(ComboBox combo, string fallback)
+    {
+        var profile = GetComboText(combo, fallback);
+        var summary = string.IsNullOrWhiteSpace(profile)
+            ? string.Empty
+            : DisplayProfileStore.GetProfileSummary(profile);
+
+        ToolTip.SetTip(combo, string.IsNullOrWhiteSpace(summary) ? null : summary);
+    }
+
+    private void ProfilesList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressProfileSelection)
+        {
+            return;
+        }
+
+        if (ProfilesList.SelectedItem is ProfileListItem item)
+        {
+            ProfileNameBox.Text = item.Name;
+        }
+    }
+
+    private void CreateProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DisplayProfileStore.TryCreateFromCurrent(ProfileNameBox.Text, out var errorKey))
+        {
+            SetStatus(Localizer.Get("ProfileCreated"), isError: false);
+            ProfileNameBox.Text = string.Empty;
+            RefreshProfileList();
+            RefreshProfiles();
+            return;
+        }
+
+        SetStatus(Localizer.Get(errorKey ?? "ProfileSaveFailed"), isError: true);
+    }
+
+    private void RenameProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        {
+            SetStatus(Localizer.Get("SelectProfile"), isError: true);
+            return;
+        }
+
+        if (IsProfileInUse(selected.Name))
+        {
+            SetStatus(Localizer.Get("ProfileInUse"), isError: true);
+            return;
+        }
+
+        if (DisplayProfileStore.TryRename(selected.Name, ProfileNameBox.Text, out var errorKey))
+        {
+            SetStatus(Localizer.Get("ProfileRenamed"), isError: false);
+            ProfileNameBox.Text = string.Empty;
+            RefreshProfileList();
+            RefreshProfiles();
+            return;
+        }
+
+        SetStatus(Localizer.Get(errorKey ?? "ProfileRenameFailed"), isError: true);
+    }
+
+    private void DeleteProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        {
+            SetStatus(Localizer.Get("SelectProfile"), isError: true);
+            return;
+        }
+
+        if (IsProfileInUse(selected.Name))
+        {
+            SetStatus(Localizer.Get("ProfileInUse"), isError: true);
+            return;
+        }
+
+        if (DisplayProfileStore.TryDelete(selected.Name, out var errorKey))
+        {
+            SetStatus(Localizer.Get("ProfileDeleted"), isError: false);
+            ProfileNameBox.Text = string.Empty;
+            RefreshProfileList();
+            RefreshProfiles();
+            return;
+        }
+
+        SetStatus(Localizer.Get(errorKey ?? "ProfileDeleteFailed"), isError: true);
+    }
+
+    private async void ApplyProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        {
+            SetStatus(Localizer.Get("SelectProfile"), isError: true);
+            return;
+        }
+
+        var (success, errorKey) = await Task.Run(() =>
+        {
+            var ok = DisplayProfileStore.TryApply(selected.Name, out var error);
+            return (ok, error);
+        });
+
+        SetStatus(
+            success ? Localizer.Get("ProfileApplied") : Localizer.Get(errorKey ?? "ProfileApplyFailed"),
+            isError: !success);
+    }
+
+    private bool IsProfileInUse(string name)
+    {
+        if (string.Equals(
+                GetComboText(ConsoleProfileCombo, _working.ConsoleMode),
+                name,
+                StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(
+                GetComboText(DesktopProfileCombo, _working.DesktopMode),
+                name,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return _allRules.Values.Any(profile =>
+            string.Equals(profile, name, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task RefreshGamesAsync()
@@ -413,53 +602,6 @@ public sealed partial class SettingsWindow : Window
         return Localizer.Format("ProcessSuffix", key);
     }
 
-    private async void BrowseProfilesDir_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = Localizer.Get("BrowseProfilesTitle"),
-                AllowMultiple = false,
-            });
-
-            if (folders.Count > 0)
-            {
-                ProfilesDirBox.Text = folders[0].Path.LocalPath;
-                RefreshProfiles();
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("Folder picker failed", ex);
-        }
-    }
-
-    private async void BrowseTool_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = Localizer.Get("BrowseToolTitle"),
-                AllowMultiple = false,
-                FileTypeFilter = new[]
-                {
-                    new FilePickerFileType("Executable") { Patterns = new[] { "*.exe" } },
-                },
-            });
-
-            if (files.Count > 0)
-            {
-                ToolBox.Text = files[0].Path.LocalPath;
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("File picker failed", ex);
-        }
-    }
-
     private async void ExportLog_Click(object? sender, RoutedEventArgs e)
     {
         try
@@ -521,19 +663,20 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        var index = Tabs.SelectedIndex;
-
-        if (index == 3 || _lastTabIndex == 3)
-        {
-            ClearStatus();
-        }
-
-        _lastTabIndex = index;
+        ClearStatus();
         UpdateFooterActions();
 
-        if (index == 3)
+        if (Tabs.SelectedItem == ProfilesTab)
+        {
+            RefreshProfileList();
+        }
+        else if (Tabs.SelectedItem == LogTab)
         {
             UpdateLogView(scrollToEnd: true);
+        }
+        else if (Tabs.SelectedItem == GeneralTab)
+        {
+            RefreshProfiles();
         }
     }
 
@@ -587,6 +730,10 @@ public sealed partial class SettingsWindow : Window
         ClearStatus();
         AddStatusText.Text = string.Empty;
 
+        DisplayProfileStore.InvalidateSummaryCache();
+        RefreshProfiles();
+        RefreshProfileList();
+
         UpdateFooterActions();
         RebuildRulesList();
 
@@ -601,7 +748,7 @@ public sealed partial class SettingsWindow : Window
             GamesStatusText.Text = Localizer.Get("GamesSearching");
         }
 
-        if (Tabs.SelectedIndex == 3)
+        if (Tabs.SelectedItem == LogTab)
         {
             UpdateLogView(scrollToEnd: true);
         }
@@ -614,12 +761,12 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        var isLog = Tabs.SelectedIndex == 3;
+        var hideActions = Tabs.SelectedItem == ProfilesTab || Tabs.SelectedItem == LogTab;
 
-        ResetButton.IsVisible = !isLog;
-        SaveButton.IsVisible = !isLog;
+        ResetButton.IsVisible = !hideActions;
+        SaveButton.IsVisible = !hideActions;
 
-        ResetButton.Content = Tabs.SelectedIndex == 2
+        ResetButton.Content = Tabs.SelectedItem == GamesTab
             ? Localizer.Get("ClearList")
             : Localizer.Get("ResetTab");
     }
@@ -682,7 +829,7 @@ public sealed partial class SettingsWindow : Window
 
     private async void Reset_Click(object? sender, RoutedEventArgs e)
     {
-        if (Tabs.SelectedIndex == 2)
+        if (Tabs.SelectedItem == GamesTab)
         {
             _allRules.Clear();
             RebuildRulesList();
@@ -695,7 +842,7 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (Tabs.SelectedIndex == 1)
+        if (Tabs.SelectedItem == TvTab)
         {
             var defaults = new AppSettings();
             TVControlCheck.IsChecked = false;
@@ -713,10 +860,8 @@ public sealed partial class SettingsWindow : Window
         }
 
         var generalDefaults = new AppSettings();
-        ProfilesDirBox.Text = generalDefaults.ProfilesDir;
-        ToolBox.Text = generalDefaults.Tool;
+        var profiles = DisplayProfileStore.ListProfileNames();
 
-        var profiles = ProfileCatalog.GetProfiles(generalDefaults.ProfilesDir);
         PopulateProfileCombo(ConsoleProfileCombo, profiles, generalDefaults.ConsoleMode);
         PopulateProfileCombo(DesktopProfileCombo, profiles, generalDefaults.DesktopMode);
         RuleProfileCombo.ItemsSource = new List<string>(profiles);
@@ -752,8 +897,18 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        settings.ProfilesDir = ProfilesDirBox.Text?.Trim() ?? string.Empty;
-        settings.Tool = ToolBox.Text?.Trim() ?? string.Empty;
+        if (!DisplayProfileStore.Exists(settings.ConsoleMode))
+        {
+            SetStatus(Localizer.Format("ProfileNotFound", settings.ConsoleMode), isError: true);
+            return;
+        }
+
+        if (!DisplayProfileStore.Exists(settings.DesktopMode))
+        {
+            SetStatus(Localizer.Format("ProfileNotFound", settings.DesktopMode), isError: true);
+            return;
+        }
+
         settings.GracePeriodSeconds = ToInt(GracePeriodBox.Value, _working.GracePeriodSeconds);
         settings.WinHoldSeconds = ToInt(WinHoldBox.Value, _working.WinHoldSeconds);
         settings.AutoSwitch = AutoSwitchCheck.IsChecked == true;

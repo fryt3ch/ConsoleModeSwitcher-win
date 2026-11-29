@@ -9,46 +9,19 @@ public static class SettingsStore
     {
         AppPaths.EnsureCreated();
 
-        string? json = null;
-        string? legacyPath = null;
-        var hasGameProfiles = false;
+        AppSettings settings;
 
         try
         {
             if (File.Exists(AppPaths.ConfigPath))
             {
-                json = File.ReadAllText(AppPaths.ConfigPath);
-
-                using var document = JsonDocument.Parse(json, new JsonDocumentOptions
-                {
-                    CommentHandling = JsonCommentHandling.Skip,
-                    AllowTrailingCommas = true,
-                });
-
-                if (document.RootElement.ValueKind == JsonValueKind.Object)
-                {
-                    hasGameProfiles = document.RootElement.TryGetProperty("gameProfiles", out var gameProfiles)
-                        && gameProfiles.ValueKind == JsonValueKind.Object;
-
-                    if (document.RootElement.TryGetProperty("gameProfileConfig", out var legacy)
-                        && legacy.ValueKind == JsonValueKind.String)
-                    {
-                        legacyPath = legacy.GetString();
-                    }
-                }
+                var json = File.ReadAllText(AppPaths.ConfigPath);
+                settings = JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings) ?? new AppSettings();
             }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("Failed to inspect config before loading", ex);
-        }
-
-        AppSettings settings;
-        try
-        {
-            settings = json is null
-                ? new AppSettings()
-                : JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings) ?? new AppSettings();
+            else
+            {
+                settings = new AppSettings();
+            }
         }
         catch (Exception ex)
         {
@@ -57,12 +30,6 @@ public static class SettingsStore
         }
 
         Normalize(settings);
-
-        if (!hasGameProfiles)
-        {
-            MigrateGameProfiles(settings, legacyPath);
-        }
-
         return settings;
     }
 
@@ -83,42 +50,6 @@ public static class SettingsStore
         }
     }
 
-    private static void MigrateGameProfiles(AppSettings settings, string? legacyPath)
-    {
-        var imported = GameProfilesStore.LoadLegacy(legacyPath, out var sourcePath);
-        if (imported.Count > 0)
-        {
-            settings.GameProfiles = imported;
-        }
-
-        try
-        {
-            Save(settings);
-
-            if (imported.Count > 0)
-            {
-                AppLogger.Info($"Migrated {imported.Count} game profile rule(s) into config.json.");
-            }
-
-            if (sourcePath is not null && File.Exists(sourcePath))
-            {
-                try
-                {
-                    File.Delete(sourcePath);
-                    AppLogger.Info($"Deleted legacy GameProfiles.json: {sourcePath}");
-                }
-                catch (Exception ex)
-                {
-                    AppLogger.Error($"Failed to delete legacy GameProfiles.json: {sourcePath}", ex);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("Failed to migrate game profile rules into config.json", ex);
-        }
-    }
-
     private static void Normalize(AppSettings settings)
     {
         settings.Language = Localizer.Normalize(settings.Language);
@@ -131,19 +62,6 @@ public static class SettingsStore
         if (string.IsNullOrWhiteSpace(settings.DesktopMode))
         {
             settings.DesktopMode = "Desktop";
-        }
-
-        if (string.IsNullOrWhiteSpace(settings.ProfilesDir))
-        {
-            settings.ProfilesDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MonitorSwitcher",
-                "Profiles");
-        }
-
-        if (string.IsNullOrWhiteSpace(settings.Tool))
-        {
-            settings.Tool = Path.Combine("MonitorProfileSwitcher", "MonitorSwitcher.exe");
         }
 
         var rules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

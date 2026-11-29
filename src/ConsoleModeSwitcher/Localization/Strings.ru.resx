@@ -30,7 +30,7 @@
   <data name="SectionMonitorProfiles" xml:space="preserve"><value>Профили мониторов</value></data>
   <data name="ConsoleProfileLabel" xml:space="preserve"><value>Профиль режима консоли</value></data>
   <data name="DesktopProfileLabel" xml:space="preserve"><value>Профиль рабочего стола</value></data>
-  <data name="ProfileTooltip" xml:space="preserve"><value>Имя .xml-профиля из папки профилей.</value></data>
+  <data name="ProfileTooltip" xml:space="preserve"><value>Имя профиля дисплеев.</value></data>
   <data name="ProfilesDirLabel" xml:space="preserve"><value>Папка профилей</value></data>
   <data name="ProfilesDirTooltip" xml:space="preserve"><value>Папка с .xml-профилями MonitorSwitcher.</value></data>
   <data name="ToolLabel" xml:space="preserve"><value>MonitorSwitcher.exe</value></data>
@@ -131,4 +131,46 @@
   <data name="LogExportError" xml:space="preserve"><value>Ошибка экспорта: {0}</value></data>
   <data name="NoLogEntries" xml:space="preserve"><value>Записей пока нет</value></data>
   <data name="OpenFolderError" xml:space="preserve"><value>Не удалось открыть папку данных</value></data>
+
+  <data name="TabProfiles" xml:space="preserve"><value>Профили</value></data>
+  <data name="ProfilesTitle" xml:space="preserve"><value>Профили дисплеев</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Создайте профиль из текущей конфигурации, затем назначьте его для режима консоли или рабочего стола.</value></data>
+  <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Профили хранятся в %APPDATA%\ConsoleModeSwitcher\profiles. Наведите на профиль, чтобы увидеть его параметры.</value></data>
+  <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Имя профиля</value></data>
+  <data name="CreateFromCurrent" xml:space="preserve"><value>Создать из текущей</value></data>
+  <data name="CreateFromCurrentTooltip" xml:space="preserve"><value>Сохранить текущую конфигурацию дисплеев как новый профиль.</value></data>
+  <data name="RenameProfile" xml:space="preserve"><value>Переименовать</value></data>
+  <data name="RenameProfileTooltip" xml:space="preserve"><value>Переименовать выбранный профиль. Используемые профили переименовать нельзя.</value></data>
+  <data name="DeleteProfile" xml:space="preserve"><value>Удалить</value></data>
+  <data name="DeleteProfileTooltip" xml:space="preserve"><value>Удалить выбранный профиль. Используемые профили удалить нельзя.</value></data>
+  <data name="ApplyProfile" xml:space="preserve"><value>Применить</value></data>
+  <data name="ApplyProfileTooltip" xml:space="preserve"><value>Применить выбранный профиль к дисплеям сейчас.</value></data>
+  <data name="ProfileCreated" xml:space="preserve"><value>Профиль создан</value></data>
+  <data name="ProfileRenamed" xml:space="preserve"><value>Профиль переименован</value></data>
+  <data name="ProfileDeleted" xml:space="preserve"><value>Профиль удалён</value></data>
+  <data name="ProfileApplied" xml:space="preserve"><value>Профиль применён</value></data>
+  <data name="ProfileNameRequired" xml:space="preserve"><value>Введите имя профиля.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>Недопустимое имя профиля.</value></data>
+  <data name="ProfileExists" xml:space="preserve"><value>Профиль с таким именем уже существует.</value></data>
+  <data name="ProfileNotFound" xml:space="preserve"><value>Профиль не найден: {0}</value></data>
+  <data name="ProfileInUse" xml:space="preserve"><value>Профиль используется. Сначала переназначьте его.</value></data>
+  <data name="ProfileCaptureFailed" xml:space="preserve"><value>Не удалось сохранить текущую конфигурацию дисплеев.</value></data>
+  <data name="ProfileSaveFailed" xml:space="preserve"><value>Не удалось сохранить профиль.</value></data>
+  <data name="ProfileReadFailed" xml:space="preserve"><value>Не удалось прочитать профиль.</value></data>
+  <data name="ProfileApplyFailed" xml:space="preserve"><value>Не удалось применить профиль.</value></data>
+  <data name="ProfileRenameFailed" xml:space="preserve"><value>Не удалось переименовать профиль.</value></data>
+  <data name="ProfileDeleteFailed" xml:space="preserve"><value>Не удалось удалить профиль.</value></data>
+  <data name="SelectProfile" xml:space="preserve"><value>Сначала выберите профиль.</value></data>
+  <data name="ProfileTooltipHeader" xml:space="preserve"><value>Профиль: {0}</value></data>
+  <data name="ProfileTooltipDisplays" xml:space="preserve"><value>Дисплеев: {0}</value></data>
+  <data name="ProfileTooltipDisplayN" xml:space="preserve"><value>Дисплей {0}</value></data>
+  <data name="ProfileTooltipDisplayTitle" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ProfileTooltipMode" xml:space="preserve"><value>{0}×{1} @ {2} Гц</value></data>
+  <data name="ProfileTooltipPosition" xml:space="preserve"><value>позиция ({0}, {1})</value></data>
+  <data name="ProfileTooltipPrimary" xml:space="preserve"><value>основной</value></data>
+  <data name="ProfileTooltipPixelFormat" xml:space="preserve"><value>формат {0}</value></data>
+  <data name="ProfileTooltipPixelClock" xml:space="preserve"><value>pixel clock {0} МГц</value></data>
+  <data name="ProfileTooltipEdid" xml:space="preserve"><value>EDID {0}</value></data>
+  <data name="ProfileTooltipNoDisplays" xml:space="preserve"><value>Нет активных дисплеев</value></data>
+  <data name="ProfileTooltipReadError" xml:space="preserve"><value>Не удалось прочитать профиль.</value></data>
 </root>
