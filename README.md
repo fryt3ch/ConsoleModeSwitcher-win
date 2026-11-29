@@ -113,14 +113,15 @@ to 2560×1440).
 ### Profiles
 Display profiles are stored in `%APPDATA%\ConsoleModeSwitcher\profiles` as JSON files and
 capture the full Windows display configuration (topology, positions, resolution, refresh
-rate, rotation, scaling, primary display, active outputs and monitor identity).
+rate, rotation, scaling, primary display, active outputs, monitor identity and HDR state
+when supported).
 
 - **Create from current** — capture the current layout under the entered name.
 - **Rename** / **Delete** — manage profiles. Profiles used by Console/Desktop or a game
   rule cannot be renamed or deleted until they are reassigned.
 - **Apply** — apply the selected profile immediately.
 - Hover over a profile to see its parameters (monitors, resolution, refresh rate,
-  position, primary display, pixel format, pixel clock and EDID).
+  position, primary display, pixel format, pixel clock, EDID and HDR state).
 
 On first launch, if no profiles exist, the app creates a **Desktop** profile from the
 current displays. A Console profile is not created automatically — create it yourself
@@ -147,8 +148,12 @@ Green status messages disappear after 3 seconds; errors stay until the next acti
 2. Open **Settings → Profiles**, enter a name and press **Create from current**.
 3. Assign the profile to Console or Desktop mode in **General** and press **Save**.
 
-DPI scaling and HDR state are not part of the profile (the same scope as the Windows
-CCD display configuration).
+HDR is applied after the display layout, best-effort, when the monitor and OS support it
+(Windows 11 uses the modern CCD HDR API, Windows 10 falls back to advanced color).
+Profiles created before the HDR update need to be recreated to include HDR state.
+
+DPI scaling and SDR white level are not part of the profile: Windows has no reliable
+public API to restore per-monitor scaling programmatically.
 
 ## Home Assistant setup
 

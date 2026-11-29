@@ -173,4 +173,6 @@
   <data name="ProfileTooltipEdid" xml:space="preserve"><value>EDID {0}</value></data>
   <data name="ProfileTooltipNoDisplays" xml:space="preserve"><value>No active displays</value></data>
   <data name="ProfileTooltipReadError" xml:space="preserve"><value>Could not read the profile.</value></data>
+  <data name="ProfileTooltipHdr" xml:space="preserve"><value>HDR: {0}</value></data>
+  <data name="ProfileTooltipAdvancedColor" xml:space="preserve"><value>Advanced color: {0}</value></data>
 </root>

@@ -23,6 +23,16 @@ internal static class DisplayConfigNative
     public const uint ModeIdxInvalid = 0xFFFFFFFF;
 
     private const uint DeviceInfoGetTargetName = 2;
+    private const uint DeviceInfoGetAdvancedColorInfo = 9;
+    private const uint DeviceInfoSetAdvancedColorState = 10;
+    private const uint DeviceInfoGetAdvancedColorInfo2 = 15;
+    private const uint DeviceInfoSetHdrState = 16;
+
+    private const uint AdvancedColorSupportedMask = 1u << 0;
+    private const uint AdvancedColorEnabledMask = 1u << 1;
+    private const uint HdrSupportedMask = 1u << 4;
+    private const uint HdrUserEnabledMask = 1u << 5;
+    private const uint ActiveColorModeHdr = 2;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Luid
@@ -157,6 +167,41 @@ internal static class DisplayConfigNative
         public string MonitorDevicePath;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct GetAdvancedColorInfo
+    {
+        public DeviceInfoHeader Header;
+        public uint Value;
+        public uint ColorEncoding;
+        public uint BitsPerColorChannel;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct GetAdvancedColorInfo2
+    {
+        public DeviceInfoHeader Header;
+        public uint Value;
+        public uint ColorEncoding;
+        public uint BitsPerColorChannel;
+        public uint ActiveColorMode;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SetAdvancedColorState
+    {
+        public DeviceInfoHeader Header;
+        public uint Value;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SetHdrState
+    {
+        public DeviceInfoHeader Header;
+        public uint Value;
+    }
+
+    public readonly record struct HdrState(bool Supported, bool Enabled, bool Active, bool Legacy);
+
     [DllImport("user32.dll")]
     private static extern int GetDisplayConfigBufferSizes(
         uint flags,
@@ -182,6 +227,18 @@ internal static class DisplayConfigNative
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int DisplayConfigGetDeviceInfo(ref TargetDeviceName deviceName);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigGetDeviceInfo(ref GetAdvancedColorInfo info);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigGetDeviceInfo(ref GetAdvancedColorInfo2 info);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigSetDeviceInfo(ref SetAdvancedColorState state);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigSetDeviceInfo(ref SetHdrState state);
 
     public static bool TryQuery(uint flags, out PathInfo[] paths, out ModeInfo[] modes, out int error)
     {
@@ -277,4 +334,94 @@ internal static class DisplayConfigNative
 
         return DisplayConfigGetDeviceInfo(ref name) == ErrorSuccess ? name : null;
     }
+
+    public static HdrState? TryGetHdrState(Luid adapterId, uint targetId)
+    {
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            var info2 = new GetAdvancedColorInfo2
+            {
+                Header = CreateDeviceInfoHeader(
+                    DeviceInfoGetAdvancedColorInfo2,
+                    (uint)Marshal.SizeOf<GetAdvancedColorInfo2>(),
+                    adapterId,
+                    targetId),
+            };
+
+            if (DisplayConfigGetDeviceInfo(ref info2) == ErrorSuccess)
+            {
+                var supported = (info2.Value & HdrSupportedMask) != 0;
+                var enabled = (info2.Value & HdrUserEnabledMask) != 0;
+                var active = info2.ActiveColorMode == ActiveColorModeHdr;
+                return new HdrState(supported, enabled, active, Legacy: false);
+            }
+        }
+
+        var legacy = new GetAdvancedColorInfo
+        {
+            Header = CreateDeviceInfoHeader(
+                DeviceInfoGetAdvancedColorInfo,
+                (uint)Marshal.SizeOf<GetAdvancedColorInfo>(),
+                adapterId,
+                targetId),
+        };
+
+        if (DisplayConfigGetDeviceInfo(ref legacy) != ErrorSuccess)
+        {
+            return null;
+        }
+
+        var legacySupported = (legacy.Value & AdvancedColorSupportedMask) != 0;
+        var legacyEnabled = (legacy.Value & AdvancedColorEnabledMask) != 0;
+        return new HdrState(legacySupported, legacyEnabled, legacyEnabled, Legacy: true);
+    }
+
+    public static bool TrySetHdrState(Luid adapterId, uint targetId, bool enabled, out int error)
+    {
+        error = 0;
+
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            var setHdr = new SetHdrState
+            {
+                Header = CreateDeviceInfoHeader(
+                    DeviceInfoSetHdrState,
+                    (uint)Marshal.SizeOf<SetHdrState>(),
+                    adapterId,
+                    targetId),
+                Value = enabled ? 1u : 0u,
+            };
+
+            error = DisplayConfigSetDeviceInfo(ref setHdr);
+            if (error == ErrorSuccess)
+            {
+                return true;
+            }
+        }
+
+        var legacy = new SetAdvancedColorState
+        {
+            Header = CreateDeviceInfoHeader(
+                DeviceInfoSetAdvancedColorState,
+                (uint)Marshal.SizeOf<SetAdvancedColorState>(),
+                adapterId,
+                targetId),
+            Value = enabled ? 1u : 0u,
+        };
+
+        error = DisplayConfigSetDeviceInfo(ref legacy);
+        return error == ErrorSuccess;
+    }
+
+    private static DeviceInfoHeader CreateDeviceInfoHeader(
+        uint type,
+        uint size,
+        Luid adapterId,
+        uint targetId) => new()
+        {
+            Type = type,
+            Size = size,
+            AdapterId = adapterId,
+            Id = targetId,
+        };
 }

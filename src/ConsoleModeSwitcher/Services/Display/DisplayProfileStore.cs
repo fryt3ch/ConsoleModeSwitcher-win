@@ -448,6 +448,17 @@ public static class DisplayProfileStore
                     $"{monitor.EdidManufactureId:X4}:{monitor.EdidProductCodeId:X4}"));
             }
 
+            if (monitor is { HdrSupported: true, HdrEnabled: not null })
+            {
+                var hdrState = monitor.HdrEnabled.Value
+                    ? Localizer.Get("Enabled")
+                    : Localizer.Get("Disabled");
+                var hdrKey = monitor.HdrLegacy == true
+                    ? "ProfileTooltipAdvancedColor"
+                    : "ProfileTooltipHdr";
+                tech.Add(Localizer.Format(hdrKey, hdrState));
+            }
+
             if (tech.Count > 0)
             {
                 builder.AppendLine("  " + string.Join(", ", tech));
