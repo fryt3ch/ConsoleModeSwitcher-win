@@ -184,6 +184,8 @@
   <data name="SwitchToLight" xml:space="preserve"><value>Переключить на светлую тему</value></data>
   <data name="SwitchToDark" xml:space="preserve"><value>Переключить на тёмную тему</value></data>
 
+  <data name="ActiveStatus" xml:space="preserve"><value>Активен</value></data>
+  <data name="InactiveStatus" xml:space="preserve"><value>Отключено</value></data>
   <data name="Minimize" xml:space="preserve"><value>Свернуть</value></data>
   <data name="Maximize" xml:space="preserve"><value>Развернуть</value></data>
   <data name="Restore" xml:space="preserve"><value>Восстановить</value></data>

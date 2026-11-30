@@ -18,6 +18,7 @@ public sealed partial class SettingsWindow : Window
     private readonly Func<AppSettings, bool, Task> _onSave;
     private readonly Func<string, Task> _onLanguageChanged;
     private readonly Func<string, Task> _onThemeChanged;
+    private readonly IEngineStatusProvider _engineStatus;
     private readonly Dictionary<string, string> _allRules;
     private readonly ConcurrentQueue<string> _logQueue = new();
     private readonly List<string> _logLines = new();
@@ -42,7 +43,8 @@ public sealed partial class SettingsWindow : Window
         AppSettings settings,
         Func<AppSettings, bool, Task> onSave,
         Func<string, Task> onLanguageChanged,
-        Func<string, Task> onThemeChanged)
+        Func<string, Task> onThemeChanged,
+        IEngineStatusProvider engineStatus)
     {
         _working = settings;
         _allRules = new Dictionary<string, string>(
@@ -51,6 +53,7 @@ public sealed partial class SettingsWindow : Window
         _onSave = onSave;
         _onLanguageChanged = onLanguageChanged;
         _onThemeChanged = onThemeChanged;
+        _engineStatus = engineStatus;
 
         InitializeComponent();
 
@@ -76,6 +79,9 @@ public sealed partial class SettingsWindow : Window
         UpdateNavSelection();
         UpdateHeaderSubtitle();
         UpdateMaximizeIcon();
+
+        _engineStatus.StateChanged += OnEngineStatusChanged;
+        UpdateMonitoringStatus();
     }
 
     private void OnOpened(object? sender, EventArgs e)
@@ -117,6 +123,7 @@ public sealed partial class SettingsWindow : Window
         _statusTimer = null;
 
         PropertyChanged -= OnWindowPropertyChanged;
+        _engineStatus.StateChanged -= OnEngineStatusChanged;
 
         if (Application.Current is not null)
         {
@@ -920,6 +927,30 @@ public sealed partial class SettingsWindow : Window
         ToolTip.SetTip(ThemeButton, Localizer.Get(isDark ? "SwitchToLight" : "SwitchToDark"));
     }
 
+    private void OnEngineStatusChanged(EngineState state)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_isClosed)
+            {
+                UpdateMonitoringStatus();
+            }
+        });
+    }
+
+    private void UpdateMonitoringStatus()
+    {
+        if (MonitoringStatusText is null || MonitoringStatusBadge is null)
+        {
+            return;
+        }
+
+        var active = _engineStatus.CurrentState.MonitoringEnabled;
+        MonitoringStatusText.Text = Localizer.Get(active ? "ActiveStatus" : "InactiveStatus");
+        MonitoringStatusBadge.Classes.Set("active", active);
+        MonitoringStatusBadge.Classes.Set("inactive", !active);
+    }
+
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         if ((e.KeyModifiers & KeyModifiers.Control) != 0 && e.Key == Key.S)
@@ -1062,6 +1093,7 @@ public sealed partial class SettingsWindow : Window
         UpdateNavSelection();
         UpdateHeaderSubtitle();
         UpdateMaximizeIcon();
+        UpdateMonitoringStatus();
         RebuildRulesList();
 
         if (_gamesLoaded)

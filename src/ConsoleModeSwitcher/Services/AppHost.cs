@@ -6,7 +6,7 @@ using ConsoleModeSwitcher.Views;
 
 namespace ConsoleModeSwitcher.Services;
 
-public sealed class AppHost
+public sealed class AppHost : IEngineStatusProvider
 {
     private readonly IClassicDesktopStyleApplicationLifetime _desktop;
 
@@ -14,16 +14,24 @@ public sealed class AppHost
     private ConsoleModeEngine? _engine;
     private TrayIconService? _tray;
     private SettingsWindow? _settingsWindow;
+    private EventWaitHandle? _activationEvent;
+    private Thread? _activationThread;
 
     public AppHost(IClassicDesktopStyleApplicationLifetime desktop)
     {
         _desktop = desktop;
     }
 
+    public EngineState CurrentState =>
+        _engine?.CurrentState ?? new EngineState(false, EngineMode.Desktop, null, null);
+
+    public event Action<EngineState>? StateChanged;
+
     public void Initialize()
     {
         AppPaths.EnsureCreated();
         _settings = SettingsStore.Load();
+        AutostartService.EnsureHiddenArgument();
         Localizer.Instance.SetLanguage(_settings.Language);
         ThemeService.Apply(_settings.Theme);
         AppLogger.Info($"UI language: {Localizer.Instance.Language}, theme: {_settings.Theme}.");
@@ -40,7 +48,39 @@ public sealed class AppHost
         _tray.Initialize();
 
         _engine.Start();
+        StartActivationListener();
         AppLogger.Info("Console Mode Switcher started.");
+    }
+
+    private void StartActivationListener()
+    {
+        try
+        {
+            var activationEvent = new EventWaitHandle(
+                false,
+                EventResetMode.AutoReset,
+                SingleInstanceActivation.EventName);
+            _activationEvent = activationEvent;
+
+            _activationThread = new Thread(() =>
+            {
+                while (true)
+                {
+                    activationEvent.WaitOne();
+                    Dispatcher.UIThread.Post(OpenSettings);
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "Settings activation listener",
+            };
+
+            _activationThread.Start();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to start settings activation listener", ex);
+        }
     }
 
     public void OpenSettings()
@@ -57,7 +97,8 @@ public sealed class AppHost
                 _settings.Clone(),
                 ApplySettingsAsync,
                 SetLanguageAsync,
-                SetThemeAsync);
+                SetThemeAsync,
+                this);
 
             window.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow = window;
@@ -180,6 +221,10 @@ public sealed class AppHost
 
     private void OnEngineStateChanged(EngineState state)
     {
-        Dispatcher.UIThread.Post(() => _tray?.UpdateState(state));
+        Dispatcher.UIThread.Post(() =>
+        {
+            _tray?.UpdateState(state);
+            StateChanged?.Invoke(state);
+        });
     }
 }

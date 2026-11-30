@@ -123,6 +123,36 @@
         <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundAccentBrush}" />
     </Style>
 
+    <Style Selector="Border.statusBadge">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Border.statusBadge.active">
+        <Setter Property="Background" Value="{DynamicResource StatusSuccessBgBrush}" />
+    </Style>
+
+    <Style Selector="Border.statusBadge.active Ellipse">
+        <Setter Property="Fill" Value="{DynamicResource StatusSuccessTextBrush}" />
+    </Style>
+
+    <Style Selector="Border.statusBadge.active TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource StatusSuccessTextBrush}" />
+    </Style>
+
+    <Style Selector="Border.statusBadge.inactive">
+        <Setter Property="Background" Value="{DynamicResource StatusErrorBgBrush}" />
+    </Style>
+
+    <Style Selector="Border.statusBadge.inactive Ellipse">
+        <Setter Property="Fill" Value="{DynamicResource StatusErrorTextBrush}" />
+    </Style>
+
+    <Style Selector="Border.statusBadge.inactive TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource StatusErrorTextBrush}" />
+    </Style>
+
     <!-- Status bar -->
     <Style Selector="Border.statusBar">
         <Setter Property="CornerRadius" Value="8" />

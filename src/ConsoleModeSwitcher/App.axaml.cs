@@ -27,8 +27,10 @@ public sealed partial class App : Application
                 _host = new AppHost(desktop);
                 _host.Initialize();
 
-                if (Environment.GetCommandLineArgs()
-                    .Any(argument => string.Equals(argument, "--settings", StringComparison.OrdinalIgnoreCase)))
+                var hidden = Environment.GetCommandLineArgs()
+                    .Any(argument => string.Equals(argument, "--hidden", StringComparison.OrdinalIgnoreCase));
+
+                if (!hidden)
                 {
                     _host.OpenSettings();
                 }

@@ -31,8 +31,8 @@ The application runs in the system tray and polls controller presence in the bac
 | **Console Mode active + mapped game launched** | Loads that game's monitor profile |
 | **Mapped game exits** | Restores the console profile |
 
-Everything is configured in the GUI — there are no command-line arguments (an optional
-`--settings` flag opens the settings window directly).
+On launch, Console Mode Switcher opens the Settings window and keeps running in the tray.
+Use `--hidden` to start it in the background without opening a window.
 
 ## Installation
 
@@ -41,6 +41,15 @@ Download the self-contained release archive, extract it anywhere and run
 Avalonia are bundled (no Windows App SDK required).
 
 Display profiles are managed by the app itself — no extra tools are required.
+
+## Launch options
+
+| Command | Behavior |
+|---------|----------|
+| `ConsoleModeSwitcher.exe` | Opens Settings and keeps running in the tray |
+| `ConsoleModeSwitcher.exe --hidden` | Starts in the tray without opening a window |
+
+Autostart uses `--hidden`.
 
 ## Tray menu
 
@@ -68,7 +77,7 @@ Hover over labels for short explanations — details live in tooltips to keep th
 - Console / Desktop display profile (picked from the profiles list)
 - Grace period (seconds) and Win-key hold time
 - Auto switch on controller connect, Require Steam
-- **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
+- **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, launched with `--hidden`)
 
 Profile lists refresh automatically every second while the tab is open. Console and
 Desktop profiles must exist before saving.

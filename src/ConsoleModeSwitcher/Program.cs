@@ -14,6 +14,14 @@ internal static class Program
         _instanceMutex = new Mutex(true, @"Local\ConsoleModeSwitcher.SingleInstance", out var createdNew);
         if (!createdNew)
         {
+            var hidden = args.Any(argument =>
+                string.Equals(argument, "--hidden", StringComparison.OrdinalIgnoreCase));
+
+            if (!hidden)
+            {
+                _ = SingleInstanceActivation.TrySignal();
+            }
+
             return;
         }
 

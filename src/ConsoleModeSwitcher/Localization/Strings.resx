@@ -184,6 +184,8 @@
   <data name="SwitchToLight" xml:space="preserve"><value>Switch to light theme</value></data>
   <data name="SwitchToDark" xml:space="preserve"><value>Switch to dark theme</value></data>
 
+  <data name="ActiveStatus" xml:space="preserve"><value>Active</value></data>
+  <data name="InactiveStatus" xml:space="preserve"><value>Disabled</value></data>
   <data name="Minimize" xml:space="preserve"><value>Minimize</value></data>
   <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="Restore" xml:space="preserve"><value>Restore</value></data>

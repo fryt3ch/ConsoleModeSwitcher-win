@@ -34,10 +34,9 @@ public static class AutostartService
 
             if (enabled)
             {
-                var exe = Environment.ProcessPath
-                    ?? throw new InvalidOperationException("Cannot determine executable path.");
-                key.SetValue(ValueName, $"\"{exe}\"", RegistryValueKind.String);
-                AppLogger.Info($"Autostart enabled: {exe}");
+                var command = BuildCommandLine();
+                key.SetValue(ValueName, command, RegistryValueKind.String);
+                AppLogger.Info($"Autostart enabled: {command}");
             }
             else
             {
@@ -50,5 +49,38 @@ public static class AutostartService
             AppLogger.Error($"Failed to set autostart to {enabled}", ex);
             throw;
         }
+    }
+
+    public static void EnsureHiddenArgument()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+            var value = key?.GetValue(ValueName) as string;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
+
+            var command = BuildCommandLine();
+            if (string.Equals(value, command, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            key!.SetValue(ValueName, command, RegistryValueKind.String);
+            AppLogger.Info($"Autostart command updated: {command}");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to update autostart command", ex);
+        }
+    }
+
+    private static string BuildCommandLine()
+    {
+        var exe = Environment.ProcessPath
+            ?? throw new InvalidOperationException("Cannot determine executable path.");
+        return $"\"{exe}\" --hidden";
     }
 }
