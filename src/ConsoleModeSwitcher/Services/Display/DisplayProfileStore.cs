@@ -7,17 +7,17 @@ namespace ConsoleModeSwitcher.Services;
 public static class DisplayProfileStore
 {
     private static readonly object CacheGate = new();
+    private static readonly object IndexGate = new();
     private static readonly Dictionary<string, (DateTime MtimeUtc, string Summary)> SummaryCache =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    };
-
+    private static List<ProfileEntry>? _entries;
+    private static Dictionary<string, ProfileEntry>? _byId;
+    private static Dictionary<string, string>? _nameToId;
+    private static Dictionary<string, DateTime>? _entryStamps;
     private static string? _summaryLanguage;
+
+    private sealed record ProfileEntry(string Id, string Name, string Path);
 
     public static void EnsureDirectory() => Directory.CreateDirectory(AppPaths.ProfilesDir);
 
@@ -26,9 +26,9 @@ public static class DisplayProfileStore
         EnsureDirectory();
         var changed = false;
 
-        if (ListProfileNames().Count == 0)
+        if (GetEntries().Count == 0)
         {
-            if (TryCreateFromCurrent("Desktop", out var createError))
+            if (TryCreateFromCurrent("Desktop", out _, out var createError))
             {
                 AppLogger.Info("Created default 'Desktop' display profile.");
             }
@@ -38,18 +38,65 @@ public static class DisplayProfileStore
             }
         }
 
-        if (!Exists(settings.DesktopMode))
+        ProfileEntry? desktop = null;
+        if (TryResolve(settings.DesktopMode, out var resolved))
         {
-            if (!Exists("Desktop"))
-            {
-                TryCreateFromCurrent("Desktop", out _);
-            }
+            desktop = resolved;
+        }
 
-            if (Exists("Desktop"))
+        if (desktop is null)
+        {
+            desktop = GetEntries().FirstOrDefault(entry =>
+                string.Equals(entry.Name, "Desktop", StringComparison.OrdinalIgnoreCase));
+
+            if (desktop is null && TryCreateFromCurrent("Desktop", out var createdId, out _))
             {
-                settings.DesktopMode = "Desktop";
-                changed = true;
-                AppLogger.Info("Desktop profile was missing; DesktopMode set to 'Desktop'.");
+                desktop = ResolveEntry(createdId);
+            }
+        }
+
+        if (desktop is not null &&
+            !string.Equals(settings.DesktopMode, desktop.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.DesktopMode = desktop.Id;
+            changed = true;
+            AppLogger.Info($"Desktop profile was missing or referenced by name; DesktopMode set to '{desktop.Name}'.");
+        }
+
+        return changed;
+    }
+
+    public static bool NormalizeSettingsReferences(AppSettings settings)
+    {
+        var changed = false;
+
+        var consoleId = ResolveId(settings.ConsoleMode);
+        if (consoleId is not null &&
+            !string.Equals(settings.ConsoleMode, consoleId, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.ConsoleMode = consoleId;
+            changed = true;
+        }
+
+        var desktopId = ResolveId(settings.DesktopMode);
+        if (desktopId is not null &&
+            !string.Equals(settings.DesktopMode, desktopId, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.DesktopMode = desktopId;
+            changed = true;
+        }
+
+        if (settings.GameProfiles is not null)
+        {
+            foreach (var key in settings.GameProfiles.Keys.ToList())
+            {
+                var value = settings.GameProfiles[key];
+                var id = ResolveId(value);
+                if (id is not null && !string.Equals(value, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    settings.GameProfiles[key] = id;
+                    changed = true;
+                }
             }
         }
 
@@ -58,44 +105,35 @@ public static class DisplayProfileStore
 
     public static IReadOnlyList<string> ListProfileNames()
     {
-        EnsureDirectory();
-
-        try
-        {
-            return Directory
-                .EnumerateFiles(AppPaths.ProfilesDir, "*.json", SearchOption.TopDirectoryOnly)
-                .Select(Path.GetFileNameWithoutExtension)
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Select(name => name!)
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("Failed to enumerate display profiles", ex);
-            return Array.Empty<string>();
-        }
+        return GetEntries()
+            .Select(entry => entry.Name)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
-    public static bool Exists(string name)
+    public static string? ResolveId(string? reference)
     {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return false;
-        }
-
-        try
-        {
-            return File.Exists(GetPath(name.Trim()));
-        }
-        catch
-        {
-            return false;
-        }
+        return TryResolve(reference, out var entry) ? entry.Id : null;
     }
 
-    public static bool TryCreateFromCurrent(string? rawName, out string? errorKey)
+    public static string? GetDisplayName(string? reference)
     {
+        if (TryResolve(reference, out var entry))
+        {
+            return entry.Name;
+        }
+
+        return string.IsNullOrWhiteSpace(reference) ? null : reference.Trim();
+    }
+
+    public static bool Exists(string? name) => TryResolve(name, out _);
+
+    public static bool TryCreateFromCurrent(string? rawName, out string? errorKey) =>
+        TryCreateFromCurrent(rawName, out _, out errorKey);
+
+    public static bool TryCreateFromCurrent(string? rawName, out string? createdId, out string? errorKey)
+    {
+        createdId = null;
         errorKey = null;
 
         if (!TryNormalizeName(rawName, out var name, out errorKey))
@@ -103,7 +141,7 @@ public static class DisplayProfileStore
             return false;
         }
 
-        if (Exists(name))
+        if (NameExists(name, null))
         {
             errorKey = "ProfileExists";
             return false;
@@ -119,10 +157,19 @@ public static class DisplayProfileStore
         try
         {
             EnsureDirectory();
+
+            string id;
+            do
+            {
+                id = Guid.NewGuid().ToString("N");
+            }
+            while (File.Exists(GetPath(id)));
+
+            profile.Name = name;
             profile.CreatedUtc = DateTime.UtcNow;
-            var json = JsonSerializer.Serialize(profile, AppJsonContext.Default.DisplayProfileFile);
-            File.WriteAllText(GetPath(name), json);
+            WriteProfileFile(GetPath(id), profile);
             InvalidateSummaryCache();
+            createdId = id;
             AppLogger.Info($"Created display profile '{name}'.");
             return true;
         }
@@ -138,23 +185,30 @@ public static class DisplayProfileStore
     {
         errorKey = null;
 
-        if (!TryRead(name, out var profile, out errorKey) || profile is null)
+        if (!TryResolve(name, out var entry) ||
+            !TryReadFile(entry.Path, out var profile, out errorKey) ||
+            profile is null)
         {
+            if (!TryResolve(name, out _))
+            {
+                errorKey = "ProfileNotFound";
+            }
+
             return false;
         }
 
         if (!DisplayProfileService.TryApply(profile, out var error))
         {
-            AppLogger.Warn($"Failed to apply display profile '{name}': {error}");
+            AppLogger.Warn($"Failed to apply display profile '{entry.Name}': {error}");
             errorKey = "ProfileApplyFailed";
             return false;
         }
 
-        AppLogger.Info($"Applied display profile '{name}'.");
+        AppLogger.Info($"Applied display profile '{entry.Name}'.");
         return true;
     }
 
-    public static bool TryRename(string oldName, string? rawNewName, out string? errorKey)
+    public static bool TryRename(string reference, string? rawNewName, out string? errorKey)
     {
         errorKey = null;
 
@@ -163,13 +217,13 @@ public static class DisplayProfileStore
             return false;
         }
 
-        if (!Exists(oldName))
+        if (!TryResolve(reference, out var entry))
         {
             errorKey = "ProfileNotFound";
             return false;
         }
 
-        if (Exists(newName))
+        if (NameExists(newName, entry.Id))
         {
             errorKey = "ProfileExists";
             return false;
@@ -177,24 +231,30 @@ public static class DisplayProfileStore
 
         try
         {
-            File.Move(GetPath(oldName), GetPath(newName));
+            if (!TryReadFile(entry.Path, out var profile, out errorKey) || profile is null)
+            {
+                return false;
+            }
+
+            profile.Name = newName;
+            WriteProfileFile(entry.Path, profile);
             InvalidateSummaryCache();
-            AppLogger.Info($"Renamed display profile '{oldName}' to '{newName}'.");
+            AppLogger.Info($"Renamed display profile '{entry.Name}' to '{newName}'.");
             return true;
         }
         catch (Exception ex)
         {
-            AppLogger.Error($"Failed to rename display profile '{oldName}'", ex);
+            AppLogger.Error($"Failed to rename display profile '{entry.Name}'", ex);
             errorKey = "ProfileRenameFailed";
             return false;
         }
     }
 
-    public static bool TryDelete(string name, out string? errorKey)
+    public static bool TryDelete(string reference, out string? errorKey)
     {
         errorKey = null;
 
-        if (!Exists(name))
+        if (!TryResolve(reference, out var entry))
         {
             errorKey = "ProfileNotFound";
             return false;
@@ -202,14 +262,14 @@ public static class DisplayProfileStore
 
         try
         {
-            File.Delete(GetPath(name));
+            File.Delete(entry.Path);
             InvalidateSummaryCache();
-            AppLogger.Info($"Deleted display profile '{name}'.");
+            AppLogger.Info($"Deleted display profile '{entry.Name}'.");
             return true;
         }
         catch (Exception ex)
         {
-            AppLogger.Error($"Failed to delete display profile '{name}'", ex);
+            AppLogger.Error($"Failed to delete display profile '{entry.Name}'", ex);
             errorKey = "ProfileDeleteFailed";
             return false;
         }
@@ -217,28 +277,13 @@ public static class DisplayProfileStore
 
     public static IReadOnlyList<ProfileListItem> GetProfileItems()
     {
-        EnsureDirectory();
         EnsureSummaryLanguage();
 
         var items = new List<ProfileListItem>();
 
-        try
+        foreach (var entry in GetEntries().OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
         {
-            foreach (var file in Directory.EnumerateFiles(AppPaths.ProfilesDir, "*.json", SearchOption.TopDirectoryOnly)
-                         .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
-            {
-                var name = Path.GetFileNameWithoutExtension(file);
-                if (string.IsNullOrWhiteSpace(name))
-                {
-                    continue;
-                }
-
-                items.Add(new ProfileListItem(name, GetCachedSummary(file, name)));
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Error("Failed to enumerate display profiles for the profile list", ex);
+            items.Add(new ProfileListItem(entry.Id, entry.Name, GetCachedSummary(entry.Path)));
         }
 
         return items;
@@ -251,14 +296,13 @@ public static class DisplayProfileStore
             return string.Empty;
         }
 
-        var trimmed = name.Trim();
-        if (!Exists(trimmed))
+        if (!TryResolve(name, out var entry))
         {
-            return Localizer.Format("ProfileNotFound", trimmed);
+            return Localizer.Format("ProfileNotFound", name.Trim());
         }
 
         EnsureSummaryLanguage();
-        return GetCachedSummary(GetPath(trimmed), trimmed);
+        return GetCachedSummary(entry.Path);
     }
 
     public static void InvalidateSummaryCache()
@@ -268,9 +312,11 @@ public static class DisplayProfileStore
             SummaryCache.Clear();
             _summaryLanguage = null;
         }
+
+        InvalidateIndex();
     }
 
-    private static string GetCachedSummary(string file, string name)
+    private static string GetCachedSummary(string file)
     {
         try
         {
@@ -285,7 +331,7 @@ public static class DisplayProfileStore
             }
 
             var summary = TryReadFile(file, out var profile, out _) && profile is not null
-                ? FormatSummary(profile, name)
+                ? FormatSummary(profile)
                 : Localizer.Get("ProfileTooltipReadError");
 
             lock (CacheGate)
@@ -318,18 +364,128 @@ public static class DisplayProfileStore
         }
     }
 
-    private static bool TryRead(string name, out DisplayProfileFile? profile, out string? errorKey)
+    private static IReadOnlyList<ProfileEntry> GetEntries()
     {
-        profile = null;
-        errorKey = null;
+        EnsureDirectory();
 
-        if (string.IsNullOrWhiteSpace(name) || !Exists(name))
+        List<string> files;
+
+        try
         {
-            errorKey = "ProfileNotFound";
+            files = Directory
+                .EnumerateFiles(AppPaths.ProfilesDir, "*.json", SearchOption.TopDirectoryOnly)
+                .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to enumerate display profiles", ex);
+            return Array.Empty<ProfileEntry>();
+        }
+
+        lock (IndexGate)
+        {
+            if (_entries is not null &&
+                _entryStamps is not null &&
+                files.Count == _entryStamps.Count &&
+                files.All(file =>
+                    _entryStamps.TryGetValue(file, out var stamp) &&
+                    stamp == File.GetLastWriteTimeUtc(file)))
+            {
+                return _entries;
+            }
+
+            var entries = new List<ProfileEntry>(files.Count);
+            var stamps = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            var byId = new Dictionary<string, ProfileEntry>(StringComparer.OrdinalIgnoreCase);
+            var nameToId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var file in files)
+            {
+                var id = Path.GetFileNameWithoutExtension(file);
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    continue;
+                }
+
+                var name = TryReadFile(file, out var profile, out _) &&
+                           !string.IsNullOrWhiteSpace(profile?.Name)
+                    ? profile!.Name.Trim()
+                    : id;
+
+                var entry = new ProfileEntry(id, name, file);
+                entries.Add(entry);
+                stamps[file] = File.GetLastWriteTimeUtc(file);
+                byId[id] = entry;
+                nameToId.TryAdd(name, id);
+            }
+
+            _entries = entries;
+            _entryStamps = stamps;
+            _byId = byId;
+            _nameToId = nameToId;
+            return entries;
+        }
+    }
+
+    private static bool TryResolve(string? reference, out ProfileEntry entry)
+    {
+        entry = null!;
+
+        if (string.IsNullOrWhiteSpace(reference))
+        {
             return false;
         }
 
-        return TryReadFile(GetPath(name), out profile, out errorKey);
+        var value = reference.Trim();
+        GetEntries();
+
+        lock (IndexGate)
+        {
+            if (_byId is not null && _byId.TryGetValue(value, out entry!))
+            {
+                return true;
+            }
+
+            if (_nameToId is not null &&
+                _nameToId.TryGetValue(value, out var id) &&
+                _byId is not null &&
+                _byId.TryGetValue(id, out entry!))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static ProfileEntry? ResolveEntry(string? reference) =>
+        TryResolve(reference, out var entry) ? entry : null;
+
+    private static bool NameExists(string name, string? excludeId)
+    {
+        return GetEntries().Any(entry =>
+            !string.Equals(entry.Id, excludeId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static void InvalidateIndex()
+    {
+        lock (IndexGate)
+        {
+            _entries = null;
+            _byId = null;
+            _nameToId = null;
+            _entryStamps = null;
+        }
+    }
+
+    private static void WriteProfileFile(string path, DisplayProfileFile profile)
+    {
+        var json = JsonSerializer.Serialize(profile, AppJsonContext.Default.DisplayProfileFile);
+        var tempPath = path + ".tmp";
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, path, overwrite: true);
     }
 
     private static bool TryReadFile(string path, out DisplayProfileFile? profile, out string? errorKey)
@@ -372,8 +528,7 @@ public static class DisplayProfileStore
             name is "." or ".." ||
             name.EndsWith(' ') ||
             name.EndsWith('.') ||
-            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            ReservedNames.Contains(name))
+            name.Any(char.IsControl))
         {
             errorKey = "ProfileNameInvalid";
             return false;
@@ -385,10 +540,9 @@ public static class DisplayProfileStore
     private static string GetPath(string name) =>
         Path.Combine(AppPaths.ProfilesDir, name + ".json");
 
-    private static string FormatSummary(DisplayProfileFile profile, string name)
+    private static string FormatSummary(DisplayProfileFile profile)
     {
         var builder = new StringBuilder();
-        builder.AppendLine(Localizer.Format("ProfileTooltipHeader", name));
         builder.AppendLine(Localizer.Format("ProfileTooltipDisplays", profile.Paths.Count));
 
         if (profile.Paths.Count == 0)

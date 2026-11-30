@@ -30,6 +30,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
     private EngineMode _mode = EngineMode.Desktop;
     private bool _monitoringEnabled;
     private string? _activeGameProfile;
+    private string? _activeGameProfileName;
     private string? _activeGameKey;
     private bool _bigPictureSeen;
     private bool _manualOverride;
@@ -124,6 +125,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         _monitoringEnabled = settings.MonitoringEnabled;
         _mode = EngineMode.Desktop;
         _activeGameProfile = null;
+        _activeGameProfileName = null;
         _activeGameKey = null;
         _bigPictureSeen = false;
         _manualOverride = false;
@@ -423,6 +425,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             if (_activeGameProfile is not null)
             {
                 _activeGameProfile = null;
+                _activeGameProfileName = null;
                 _activeGameKey = null;
                 PublishState();
             }
@@ -446,36 +449,42 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
                 return;
             }
 
+            var profileName = ProfileDisplayName(target.Value.Profile);
+
             if (!DisplayProfileStore.Exists(target.Value.Profile))
             {
-                AppLogger.Warn($"Game profile not found: {target.Value.Profile}");
+                AppLogger.Warn($"Game profile not found: {profileName}");
                 _activeGameProfile = target.Value.Profile;
+                _activeGameProfileName = profileName;
                 _activeGameKey = target.Value.Key;
                 PublishState();
                 return;
             }
 
-            AppLogger.Info($"Game detected: {target.Value.Key} - applying profile {target.Value.Profile}.");
+            AppLogger.Info($"Game detected: {target.Value.Key} - applying profile {profileName}.");
             if (!DisplayProfileStore.TryApply(target.Value.Profile, out var gameProfileError))
             {
-                AppLogger.Warn($"Failed to apply game profile '{target.Value.Profile}': {gameProfileError}");
+                AppLogger.Warn($"Failed to apply game profile '{profileName}': {gameProfileError}");
             }
 
             await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
             _activeGameProfile = target.Value.Profile;
+            _activeGameProfileName = profileName;
             _activeGameKey = target.Value.Key;
             PublishState();
         }
         else if (_activeGameProfile is not null)
         {
-            AppLogger.Info($"Game exited - restoring profile {_settings.ConsoleMode}.");
+            var consoleProfileName = ProfileDisplayName(_settings.ConsoleMode);
+            AppLogger.Info($"Game exited - restoring profile {consoleProfileName}.");
             if (!DisplayProfileStore.TryApply(_settings.ConsoleMode, out var restoreError))
             {
-                AppLogger.Warn($"Failed to restore console profile '{_settings.ConsoleMode}': {restoreError}");
+                AppLogger.Warn($"Failed to restore console profile '{consoleProfileName}': {restoreError}");
             }
 
             await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
             _activeGameProfile = null;
+            _activeGameProfileName = null;
             _activeGameKey = null;
             PublishState();
         }
@@ -522,11 +531,12 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         AppLogger.Info($"Entering Console Mode ({reason}).");
         _bigPictureSeen = false;
         _activeGameProfile = null;
+        _activeGameProfileName = null;
         _activeGameKey = null;
 
         if (!DisplayProfileStore.Exists(_settings.ConsoleMode))
         {
-            AppLogger.Warn($"Console mode profile not found: {_settings.ConsoleMode}. Create it on the Profiles tab.");
+            AppLogger.Warn($"Console mode profile not found: {ProfileDisplayName(_settings.ConsoleMode)}. Create it on the Profiles tab.");
             return false;
         }
 
@@ -574,10 +584,11 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             }
         }
 
-        AppLogger.Info($"Applying profile: {_settings.ConsoleMode}");
+        var consoleProfileName = ProfileDisplayName(_settings.ConsoleMode);
+        AppLogger.Info($"Applying profile: {consoleProfileName}");
         if (!DisplayProfileStore.TryApply(_settings.ConsoleMode, out var consoleProfileError))
         {
-            AppLogger.Warn($"Failed to apply console profile '{_settings.ConsoleMode}': {consoleProfileError}");
+            AppLogger.Warn($"Failed to apply console profile '{consoleProfileName}': {consoleProfileError}");
             return false;
         }
 
@@ -596,6 +607,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
     {
         AppLogger.Info($"Entering Desktop Mode ({reason}).");
         _activeGameProfile = null;
+        _activeGameProfileName = null;
         _activeGameKey = null;
         _bigPictureSeen = false;
 
@@ -623,10 +635,11 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             }
         }
 
-        AppLogger.Info($"Applying profile: {_settings.DesktopMode}");
+        var desktopProfileName = ProfileDisplayName(_settings.DesktopMode);
+        AppLogger.Info($"Applying profile: {desktopProfileName}");
         if (!DisplayProfileStore.TryApply(_settings.DesktopMode, out var desktopProfileError))
         {
-            AppLogger.Warn($"Failed to apply desktop profile '{_settings.DesktopMode}': {desktopProfileError}");
+            AppLogger.Warn($"Failed to apply desktop profile '{desktopProfileName}': {desktopProfileError}");
         }
 
         await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
@@ -646,9 +659,12 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         await Task.Delay(milliseconds, cancellationToken).ConfigureAwait(false);
     }
 
+    private static string ProfileDisplayName(string reference) =>
+        DisplayProfileStore.GetDisplayName(reference) ?? reference;
+
     private void PublishState()
     {
-        var state = new EngineState(_monitoringEnabled, _mode, _activeGameProfile, _activeGameKey);
+        var state = new EngineState(_monitoringEnabled, _mode, _activeGameProfileName, _activeGameKey);
         if (state == _state)
         {
             return;

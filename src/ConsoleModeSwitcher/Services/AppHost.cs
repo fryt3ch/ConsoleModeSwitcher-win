@@ -36,7 +36,13 @@ public sealed class AppHost : IEngineStatusProvider
         ThemeService.Apply(_settings.Theme);
         AppLogger.Info($"UI language: {Localizer.Instance.Language}, theme: {_settings.Theme}.");
 
-        if (DisplayProfileStore.EnsureDesktopProfile(_settings))
+        var settingsChanged = DisplayProfileStore.EnsureDesktopProfile(_settings);
+        if (DisplayProfileStore.NormalizeSettingsReferences(_settings))
+        {
+            settingsChanged = true;
+        }
+
+        if (settingsChanged)
         {
             SettingsStore.Save(_settings);
         }

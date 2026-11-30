@@ -50,9 +50,15 @@ public sealed partial class SettingsWindow : Window
         IEngineStatusProvider engineStatus)
     {
         _working = settings;
-        _allRules = new Dictionary<string, string>(
-            settings.GameProfiles ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-            StringComparer.OrdinalIgnoreCase);
+        _allRules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (settings.GameProfiles is not null)
+        {
+            foreach (var pair in settings.GameProfiles)
+            {
+                _allRules[pair.Key] = DisplayProfileStore.ResolveId(pair.Value) ?? pair.Value;
+            }
+        }
         _onSave = onSave;
         _onLanguageChanged = onLanguageChanged;
         _onThemeChanged = onThemeChanged;
@@ -254,8 +260,9 @@ public sealed partial class SettingsWindow : Window
     {
         combo.ItemsSource = new List<string>(profiles);
 
+        var displayName = DisplayProfileStore.GetDisplayName(value) ?? value;
         var match = profiles.FirstOrDefault(profile =>
-            string.Equals(profile, value, StringComparison.OrdinalIgnoreCase));
+            string.Equals(profile, displayName, StringComparison.OrdinalIgnoreCase));
 
         if (match is not null)
         {
@@ -263,11 +270,14 @@ public sealed partial class SettingsWindow : Window
         }
         else
         {
-            combo.Text = value;
+            combo.Text = displayName;
         }
     }
 
-    private static void UpdateProfileCombo(ComboBox combo, IReadOnlyList<string> profiles)
+    private static void UpdateProfileCombo(
+        ComboBox combo,
+        IReadOnlyList<string> profiles,
+        string? fallbackReference = null)
     {
         if (combo.IsDropDownOpen)
         {
@@ -286,6 +296,11 @@ public sealed partial class SettingsWindow : Window
             currentText = combo.Text;
         }
 
+        var currentId = string.IsNullOrWhiteSpace(currentText)
+            ? null
+            : DisplayProfileStore.ResolveId(currentText);
+        var reference = fallbackReference ?? currentId;
+
         combo.ItemsSource = new List<string>(profiles);
 
         if (!string.IsNullOrWhiteSpace(currentText) &&
@@ -293,8 +308,22 @@ public sealed partial class SettingsWindow : Window
         {
             combo.SelectedItem = profiles.First(profile =>
                 string.Equals(profile, currentText, StringComparison.OrdinalIgnoreCase));
+            return;
         }
-        else if (!string.IsNullOrWhiteSpace(currentText))
+
+        if (!string.IsNullOrWhiteSpace(reference))
+        {
+            var fallbackName = DisplayProfileStore.GetDisplayName(reference);
+            if (!string.IsNullOrWhiteSpace(fallbackName) &&
+                profiles.Contains(fallbackName, StringComparer.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = profiles.First(profile =>
+                    string.Equals(profile, fallbackName, StringComparison.OrdinalIgnoreCase));
+                return;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(currentText))
         {
             combo.Text = currentText;
         }
@@ -351,8 +380,8 @@ public sealed partial class SettingsWindow : Window
         {
             var profiles = DisplayProfileStore.ListProfileNames();
 
-            UpdateProfileCombo(ConsoleProfileCombo, profiles);
-            UpdateProfileCombo(DesktopProfileCombo, profiles);
+            UpdateProfileCombo(ConsoleProfileCombo, profiles, _working.ConsoleMode);
+            UpdateProfileCombo(DesktopProfileCombo, profiles, _working.DesktopMode);
             UpdateProfileCombo(RuleProfileCombo, profiles);
 
             UpdateComboProfileTooltip(ConsoleProfileCombo, _working.ConsoleMode);
@@ -388,12 +417,12 @@ public sealed partial class SettingsWindow : Window
                 return;
             }
 
-            var selectedName = (ProfilesList.SelectedItem as ProfileListItem)?.Name;
+            var selectedId = (ProfilesList.SelectedItem as ProfileListItem)?.Id;
 
             var used = GetUsedProfiles();
             foreach (var item in items)
             {
-                item.IsUsed = used.Contains(item.Name);
+                item.IsUsed = used.Contains(item.Id);
             }
 
             _suppressProfileSelection = true;
@@ -401,10 +430,10 @@ public sealed partial class SettingsWindow : Window
             _profileItems = items.ToList();
             ProfilesEmptyText.IsVisible = _profileItems.Count == 0;
 
-            if (!string.IsNullOrWhiteSpace(selectedName))
+            if (!string.IsNullOrWhiteSpace(selectedId))
             {
                 ProfilesList.SelectedItem = items.FirstOrDefault(item =>
-                    string.Equals(item.Name, selectedName, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(item.Id, selectedId, StringComparison.OrdinalIgnoreCase));
             }
 
             _suppressProfileSelection = false;
@@ -431,7 +460,8 @@ public sealed partial class SettingsWindow : Window
 
         for (var i = 0; i < left.Count; i++)
         {
-            if (!string.Equals(left[i].Name, right[i].Name, StringComparison.OrdinalIgnoreCase) ||
+            if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].Name, right[i].Name, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(left[i].Summary, right[i].Summary, StringComparison.Ordinal))
             {
                 return false;
@@ -504,18 +534,13 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (IsProfileInUse(selected.Name))
-        {
-            SetStatus(Localizer.Get("ProfileInUse"), isError: true);
-            return;
-        }
-
-        if (DisplayProfileStore.TryRename(selected.Name, ProfileNameBox.Text, out var errorKey))
+        if (DisplayProfileStore.TryRename(selected.Id, ProfileNameBox.Text, out var errorKey))
         {
             SetStatus(Localizer.Get("ProfileRenamed"), isError: false);
             ProfileNameBox.Text = string.Empty;
             RefreshProfileList();
             RefreshProfiles();
+            RebuildRulesList();
             return;
         }
 
@@ -530,13 +555,13 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (IsProfileInUse(selected.Name))
+        if (IsProfileInUse(selected.Id))
         {
             SetStatus(Localizer.Get("ProfileInUse"), isError: true);
             return;
         }
 
-        if (DisplayProfileStore.TryDelete(selected.Name, out var errorKey))
+        if (DisplayProfileStore.TryDelete(selected.Id, out var errorKey))
         {
             SetStatus(Localizer.Get("ProfileDeleted"), isError: false);
             ProfileNameBox.Text = string.Empty;
@@ -558,7 +583,7 @@ public sealed partial class SettingsWindow : Window
 
         var (success, errorKey) = await Task.Run(() =>
         {
-            var ok = DisplayProfileStore.TryApply(selected.Name, out var error);
+            var ok = DisplayProfileStore.TryApply(selected.Id, out var error);
             return (ok, error);
         });
 
@@ -573,10 +598,12 @@ public sealed partial class SettingsWindow : Window
 
         void Add(string? profile)
         {
-            if (!string.IsNullOrWhiteSpace(profile))
+            if (string.IsNullOrWhiteSpace(profile))
             {
-                used.Add(profile.Trim());
+                return;
             }
+
+            used.Add(DisplayProfileStore.ResolveId(profile) ?? profile.Trim());
         }
 
         Add(GetComboText(ConsoleProfileCombo, _working.ConsoleMode));
@@ -590,22 +617,10 @@ public sealed partial class SettingsWindow : Window
         return used;
     }
 
-    private bool IsProfileInUse(string name)
+    private bool IsProfileInUse(string id)
     {
-        if (string.Equals(
-                GetComboText(ConsoleProfileCombo, _working.ConsoleMode),
-                name,
-                StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(
-                GetComboText(DesktopProfileCombo, _working.DesktopMode),
-                name,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return _allRules.Values.Any(profile =>
-            string.Equals(profile, name, StringComparison.OrdinalIgnoreCase));
+        var normalized = DisplayProfileStore.ResolveId(id) ?? id;
+        return GetUsedProfiles().Contains(normalized);
     }
 
     private async Task RefreshGamesAsync()
@@ -674,7 +689,10 @@ public sealed partial class SettingsWindow : Window
     private void RebuildRulesList()
     {
         var items = _allRules
-            .Select(pair => new GameRuleItem(pair.Key, ResolveGameDisplay(pair.Key), pair.Value))
+            .Select(pair => new GameRuleItem(
+                pair.Key,
+                ResolveGameDisplay(pair.Key),
+                DisplayProfileStore.GetDisplayName(pair.Value) ?? pair.Value))
             .ToList();
 
         RulesList.ItemsSource = items;
@@ -1220,6 +1238,15 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
+        var profileId = DisplayProfileStore.ResolveId(profile);
+        if (profileId is null)
+        {
+            AddStatusText.Text = Localizer.Format("ProfileNotFound", profile);
+            return;
+        }
+
+        var profileName = DisplayProfileStore.GetDisplayName(profileId) ?? profile;
+
         string key;
         var manual = ManualProcessBox.Text?.Trim() ?? string.Empty;
 
@@ -1248,12 +1275,12 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        _allRules[key] = profile;
+        _allRules[key] = profileId;
         RebuildRulesList();
 
         ManualProcessBox.Text = string.Empty;
         SteamGameCombo.SelectedItem = null;
-        AddStatusText.Text = Localizer.Format("AddRuleAdded", key, profile);
+        AddStatusText.Text = Localizer.Format("AddRuleAdded", key, profileName);
     }
 
     private void RemoveRule_Click(object? sender, RoutedEventArgs e)
@@ -1337,27 +1364,33 @@ public sealed partial class SettingsWindow : Window
         var settings = _working.Clone();
         settings.GameProfiles = new Dictionary<string, string>(_allRules, StringComparer.OrdinalIgnoreCase);
         settings.Language = _working.Language;
-        settings.ConsoleMode = GetComboText(ConsoleProfileCombo, _working.ConsoleMode);
-        settings.DesktopMode = GetComboText(DesktopProfileCombo, _working.DesktopMode);
 
-        if (string.IsNullOrWhiteSpace(settings.ConsoleMode) ||
-            string.IsNullOrWhiteSpace(settings.DesktopMode))
+        var consoleText = GetComboText(ConsoleProfileCombo, _working.ConsoleMode);
+        var desktopText = GetComboText(DesktopProfileCombo, _working.DesktopMode);
+
+        if (string.IsNullOrWhiteSpace(consoleText) ||
+            string.IsNullOrWhiteSpace(desktopText))
         {
             SetStatus(Localizer.Get("ValidationProfilesRequired"), isError: true);
             return;
         }
 
-        if (!DisplayProfileStore.Exists(settings.ConsoleMode))
+        var consoleId = DisplayProfileStore.ResolveId(consoleText);
+        if (consoleId is null)
         {
-            SetStatus(Localizer.Format("ProfileNotFound", settings.ConsoleMode), isError: true);
+            SetStatus(Localizer.Format("ProfileNotFound", consoleText), isError: true);
             return;
         }
 
-        if (!DisplayProfileStore.Exists(settings.DesktopMode))
+        var desktopId = DisplayProfileStore.ResolveId(desktopText);
+        if (desktopId is null)
         {
-            SetStatus(Localizer.Format("ProfileNotFound", settings.DesktopMode), isError: true);
+            SetStatus(Localizer.Format("ProfileNotFound", desktopText), isError: true);
             return;
         }
+
+        settings.ConsoleMode = consoleId;
+        settings.DesktopMode = desktopId;
 
         settings.GracePeriodSeconds = ToInt(GracePeriodBox.Value, _working.GracePeriodSeconds);
         settings.WinHoldSeconds = ToInt(WinHoldBox.Value, _working.WinHoldSeconds);
