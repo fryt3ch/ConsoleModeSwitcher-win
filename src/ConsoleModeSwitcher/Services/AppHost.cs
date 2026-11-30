@@ -93,29 +93,81 @@ public sealed class AppHost : IEngineStatusProvider
     {
         try
         {
-            if (_settingsWindow is not null)
+            if (_settingsWindow is null)
             {
-                _settingsWindow.Activate();
+                CreateSettingsWindow();
                 return;
             }
 
-            var window = new SettingsWindow(
-                _settings.Clone(),
-                ApplySettingsAsync,
-                SetLanguageAsync,
-                SetThemeAsync,
-                ToggleMonitoringAsync,
-                SaveGameRulesAsync,
-                this);
-
-            window.Closed += (_, _) => _settingsWindow = null;
-            _settingsWindow = window;
-            window.Show();
+            ShowSettingsWindow(_settingsWindow);
         }
         catch (Exception ex)
         {
             AppLogger.Error("Failed to open settings window", ex);
         }
+    }
+
+    public void ToggleSettingsWindow()
+    {
+        try
+        {
+            if (_settingsWindow is null)
+            {
+                CreateSettingsWindow();
+                return;
+            }
+
+            if (_settingsWindow.IsVisible && _settingsWindow.WindowState != WindowState.Minimized)
+            {
+                _settingsWindow.Hide();
+                return;
+            }
+
+            ShowSettingsWindow(_settingsWindow);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to toggle settings window", ex);
+        }
+    }
+
+    private void CreateSettingsWindow()
+    {
+        var window = new SettingsWindow(
+            _settings.Clone(),
+            ApplySettingsAsync,
+            SetLanguageAsync,
+            SetThemeAsync,
+            ToggleMonitoringAsync,
+            SaveGameRulesAsync,
+            this);
+
+        window.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow = window;
+        window.Show();
+        BringToFront(window);
+    }
+
+    private static void ShowSettingsWindow(SettingsWindow window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+
+        BringToFront(window);
+    }
+
+    private static void BringToFront(SettingsWindow window)
+    {
+        window.Topmost = true;
+        window.Activate();
+        Dispatcher.UIThread.Post(() => window.Topmost = false);
     }
 
     public async Task ApplySettingsAsync(AppSettings settings, bool autostart)

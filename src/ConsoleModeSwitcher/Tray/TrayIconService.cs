@@ -1,4 +1,3 @@
-using Avalonia.Platform;
 using Avalonia.Threading;
 using ConsoleModeSwitcher.Localization;
 
@@ -6,82 +5,43 @@ namespace ConsoleModeSwitcher.Tray;
 
 public sealed class TrayIconService : IDisposable
 {
-    private readonly ConsoleModeEngine _engine;
-    private readonly AppHost _host;
+    private const int CommandStatus = 1;
+    private const int CommandMode = 2;
+    private const int CommandSettings = 3;
+    private const int CommandExit = 4;
 
-    private TrayIcon? _icon;
-    private NativeMenuItem? _statusItem;
-    private NativeMenuItem? _modeItem;
-    private NativeMenuItem? _settingsItem;
-    private NativeMenuItem? _exitItem;
+    private readonly AppHost _host;
+    private readonly Win32TrayIcon _icon = new();
+
     private EngineState _lastState;
     private bool _disposed;
 
     public TrayIconService(ConsoleModeEngine engine, AppHost host)
     {
-        _engine = engine;
         _host = host;
         _lastState = engine.CurrentState;
+
+        _icon.LeftClicked += OnLeftClicked;
+        _icon.CommandInvoked += OnCommandInvoked;
+        _icon.MenuFactory = BuildMenu;
     }
 
     public void Initialize()
     {
-        _statusItem = new NativeMenuItem
-        {
-            ToggleType = MenuItemToggleType.CheckBox,
-            Command = new AsyncRelayCommand(_host.ToggleMonitoringAsync),
-        };
-
-        _modeItem = new NativeMenuItem
-        {
-            Command = new AsyncRelayCommand(_host.SwitchModeAsync),
-        };
-
-        _settingsItem = new NativeMenuItem
-        {
-            Command = new RelayCommand(_host.OpenSettings),
-        };
-
-        _exitItem = new NativeMenuItem
-        {
-            Command = new AsyncRelayCommand(_host.ExitAsync),
-        };
-
-        var menu = new NativeMenu();
-        menu.Items.Add(_statusItem);
-        menu.Items.Add(_modeItem);
-        menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(_settingsItem);
-        menu.Items.Add(_exitItem);
-
-        _icon = new TrayIcon
-        {
-            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://ConsoleModeSwitcher/Assets/app.ico"))),
-            ToolTipText = "Console Mode Switcher",
-            Menu = menu,
-            IsVisible = true,
-            Command = new RelayCommand(_host.OpenSettings),
-        };
-
-        if (Application.Current is not null)
-        {
-            TrayIcon.SetIcons(Application.Current, new TrayIcons { _icon });
-        }
-
         Localizer.Instance.LanguageChanged += OnLanguageChanged;
-        ApplyTexts();
+        _icon.Show(BuildTooltip());
         AppLogger.Info("Tray icon created.");
     }
 
     public void UpdateState(EngineState state)
     {
         _lastState = state;
-        ApplyTexts();
+        _icon.UpdateTooltip(BuildTooltip());
     }
 
     public void RefreshLocalization()
     {
-        ApplyTexts();
+        _icon.UpdateTooltip(BuildTooltip());
     }
 
     public void Dispose()
@@ -94,62 +54,74 @@ public sealed class TrayIconService : IDisposable
         _disposed = true;
         Localizer.Instance.LanguageChanged -= OnLanguageChanged;
 
-        if (Application.Current is not null)
-        {
-            TrayIcon.SetIcons(Application.Current, null);
-        }
+        _icon.LeftClicked -= OnLeftClicked;
+        _icon.CommandInvoked -= OnCommandInvoked;
+        _icon.Dispose();
+    }
 
-        _icon?.Dispose();
-        _icon = null;
+    private void OnLeftClicked()
+    {
+        Dispatcher.UIThread.Post(_host.ToggleSettingsWindow);
+    }
+
+    private void OnCommandInvoked(int commandId)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            switch (commandId)
+            {
+                case CommandStatus:
+                    _ = _host.ToggleMonitoringAsync();
+                    break;
+                case CommandMode:
+                    _ = _host.SwitchModeAsync();
+                    break;
+                case CommandSettings:
+                    _host.OpenSettings();
+                    break;
+                case CommandExit:
+                    _ = _host.ExitAsync();
+                    break;
+            }
+        });
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        Dispatcher.UIThread.Post(ApplyTexts);
+        Dispatcher.UIThread.Post(RefreshLocalization);
     }
 
-    private void ApplyTexts()
+    private IReadOnlyList<Win32TrayMenuEntry> BuildMenu()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         var loc = Localizer.Instance;
 
-        if (_statusItem is not null)
-        {
-            _statusItem.IsChecked = _lastState.MonitoringEnabled;
-            _statusItem.Header =
-                $"{loc["StatusLabel"]}: {(_lastState.MonitoringEnabled ? loc["Enabled"] : loc["Disabled"])}";
-        }
+        return
+        [
+            new Win32TrayMenuEntry(
+                $"{loc["StatusLabel"]}: {(_lastState.MonitoringEnabled ? loc["Enabled"] : loc["Disabled"])}",
+                CommandStatus,
+                IsChecked: _lastState.MonitoringEnabled),
+            new Win32TrayMenuEntry(
+                _lastState.IsConsole ? loc["GoDesktop"] : loc["GoConsole"],
+                CommandMode),
+            new Win32TrayMenuEntry(string.Empty, 0, IsSeparator: true),
+            new Win32TrayMenuEntry(loc["Settings"], CommandSettings),
+            new Win32TrayMenuEntry(loc["Exit"], CommandExit),
+        ];
+    }
 
-        if (_modeItem is not null)
-        {
-            _modeItem.Header = _lastState.IsConsole ? loc["GoDesktop"] : loc["GoConsole"];
-        }
+    private string BuildTooltip()
+    {
+        var loc = Localizer.Instance;
 
-        if (_settingsItem is not null)
-        {
-            _settingsItem.Header = loc["Settings"];
-        }
+        var status = !_lastState.MonitoringEnabled
+            ? loc["Disabled"]
+            : _lastState.GameProfile is not null
+                ? Localizer.Format("StatusGame", _lastState.GameProfile)
+                : _lastState.IsConsole
+                    ? loc["ModeConsole"]
+                    : loc["ModeDesktop"];
 
-        if (_exitItem is not null)
-        {
-            _exitItem.Header = loc["Exit"];
-        }
-
-        if (_icon is not null)
-        {
-            var status = !_lastState.MonitoringEnabled
-                ? loc["Disabled"]
-                : _lastState.GameProfile is not null
-                    ? Localizer.Format("StatusGame", _lastState.GameProfile)
-                    : _lastState.IsConsole
-                        ? loc["ModeConsole"]
-                        : loc["ModeDesktop"];
-
-            _icon.ToolTipText = $"{loc["AppName"]} — {status}";
-        }
+        return $"{loc["AppName"]} — {status}";
     }
 }
