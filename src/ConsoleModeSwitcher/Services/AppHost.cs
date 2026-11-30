@@ -105,6 +105,7 @@ public sealed class AppHost : IEngineStatusProvider
                 SetLanguageAsync,
                 SetThemeAsync,
                 ToggleMonitoringAsync,
+                SaveGameRulesAsync,
                 this);
 
             window.Closed += (_, _) => _settingsWindow = null;
@@ -142,11 +143,24 @@ public sealed class AppHost : IEngineStatusProvider
 
         if (_engine is not null)
         {
-            await _engine.RestartAsync(settings, settings.GameProfiles).ConfigureAwait(true);
+            await _engine.UpdateSettingsAsync(settings, settings.GameProfiles).ConfigureAwait(true);
             _tray?.UpdateState(_engine.CurrentState);
         }
 
         AppLogger.Info("Settings applied.");
+    }
+
+    public async Task SaveGameRulesAsync(Dictionary<string, string> rules)
+    {
+        _settings.GameProfiles = new Dictionary<string, string>(rules, StringComparer.OrdinalIgnoreCase);
+
+        if (_engine is not null)
+        {
+            await _engine.UpdateRulesAsync(_settings.GameProfiles).ConfigureAwait(true);
+        }
+
+        SettingsStore.Save(_settings);
+        AppLogger.Info("Game profile rules saved.");
     }
 
     public Task SetLanguageAsync(string language)

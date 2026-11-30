@@ -19,19 +19,23 @@ public sealed partial class SettingsWindow : Window
     private readonly Func<string, Task> _onLanguageChanged;
     private readonly Func<string, Task> _onThemeChanged;
     private readonly Func<Task> _onToggleMonitoring;
+    private readonly Func<Dictionary<string, string>, Task> _onGameRulesChanged;
     private readonly IEngineStatusProvider _engineStatus;
     private readonly Dictionary<string, string> _allRules;
     private readonly ConcurrentQueue<string> _logQueue = new();
     private readonly List<string> _logLines = new();
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
 
     private AppSettings _working;
     private List<SteamGame> _steamGames = new();
     private DispatcherTimer? _refreshTimer;
     private DispatcherTimer? _statusTimer;
+    private DispatcherTimer? _statusFadeTimer;
     private DispatcherTimer? _logFlushTimer;
     private bool _isClosed;
     private bool _initialized;
     private bool _suppressLanguageChange = true;
+    private bool _suppressAutoSave;
     private bool _refreshingGames;
     private bool _refreshingProfiles;
     private bool _gamesLoaded;
@@ -47,6 +51,7 @@ public sealed partial class SettingsWindow : Window
         Func<string, Task> onLanguageChanged,
         Func<string, Task> onThemeChanged,
         Func<Task> onToggleMonitoring,
+        Func<Dictionary<string, string>, Task> onGameRulesChanged,
         IEngineStatusProvider engineStatus)
     {
         _working = settings;
@@ -63,6 +68,7 @@ public sealed partial class SettingsWindow : Window
         _onLanguageChanged = onLanguageChanged;
         _onThemeChanged = onThemeChanged;
         _onToggleMonitoring = onToggleMonitoring;
+        _onGameRulesChanged = onGameRulesChanged;
         _engineStatus = engineStatus;
 
         InitializeComponent();
@@ -77,14 +83,39 @@ public sealed partial class SettingsWindow : Window
 
         Opened += OnOpened;
         Closed += OnClosed;
-        TVControlCheck.Click += (_, _) => UpdateTvEnabled();
+
+        TVControlCheck.Click += (_, _) =>
+        {
+            UpdateTvEnabled();
+            QueueAutoSave();
+        };
+
+        AutoSwitchCheck.Click += (_, _) => QueueAutoSave();
+        RequireSteamCheck.Click += (_, _) => QueueAutoSave();
+        AutostartCheck.Click += (_, _) => QueueAutoSave();
+        TVAutoHomeCheck.Click += (_, _) => QueueAutoSave();
+        TVAutoOffCheck.Click += (_, _) => QueueAutoSave();
+
+        GracePeriodBox.ValueChanged += (_, _) => QueueAutoSave();
+        WinHoldBox.ValueChanged += (_, _) => QueueAutoSave();
+        TVStartupBox.ValueChanged += (_, _) => QueueAutoSave();
+
+        ConsoleProfileCombo.SelectionChanged += (_, _) => QueueAutoSave();
+        DesktopProfileCombo.SelectionChanged += (_, _) => QueueAutoSave();
+        ConsoleProfileCombo.LostFocus += (_, _) => QueueAutoSave();
+        DesktopProfileCombo.LostFocus += (_, _) => QueueAutoSave();
+
+        HAServerBox.LostFocus += (_, _) => QueueAutoSave();
+        HATokenBox.LostFocus += (_, _) => QueueAutoSave();
+        TVEntityBox.LostFocus += (_, _) => QueueAutoSave();
+        TVSourceBox.LostFocus += (_, _) => QueueAutoSave();
+        TVHdmiUriBox.LostFocus += (_, _) => QueueAutoSave();
 
         PropertyChanged += OnWindowPropertyChanged;
 
         LoadSettings();
         _suppressLanguageChange = false;
         _initialized = true;
-        UpdateFooterActions();
         UpdateThemeIcon();
         UpdateNavSelection();
         UpdateHeaderSubtitle();
@@ -133,6 +164,9 @@ public sealed partial class SettingsWindow : Window
 
         _statusTimer?.Stop();
         _statusTimer = null;
+
+        _statusFadeTimer?.Stop();
+        _statusFadeTimer = null;
 
         PropertyChanged -= OnWindowPropertyChanged;
         _engineStatus.StateChanged -= OnEngineStatusChanged;
@@ -375,6 +409,8 @@ public sealed partial class SettingsWindow : Window
         }
 
         _refreshingProfiles = true;
+        var previousSuppressAutoSave = _suppressAutoSave;
+        _suppressAutoSave = true;
 
         try
         {
@@ -394,6 +430,7 @@ public sealed partial class SettingsWindow : Window
         }
         finally
         {
+            _suppressAutoSave = previousSuppressAutoSave;
             _refreshingProfiles = false;
         }
     }
@@ -775,7 +812,6 @@ public sealed partial class SettingsWindow : Window
         }
 
         ClearStatus();
-        UpdateFooterActions();
         UpdateNavSelection();
         UpdateHeaderSubtitle();
 
@@ -1040,13 +1076,6 @@ public sealed partial class SettingsWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if ((e.KeyModifiers & KeyModifiers.Control) != 0 && e.Key == Key.S)
-        {
-            e.Handled = true;
-            Save_Click(sender, e);
-            return;
-        }
-
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
@@ -1169,13 +1198,11 @@ public sealed partial class SettingsWindow : Window
     private void RefreshDynamicTexts()
     {
         ClearStatus();
-        AddStatusText.Text = string.Empty;
 
         DisplayProfileStore.InvalidateSummaryCache();
         RefreshProfiles();
         RefreshProfileList();
 
-        UpdateFooterActions();
         UpdateThemeIcon();
         UpdateNavSelection();
         UpdateHeaderSubtitle();
@@ -1202,46 +1229,21 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    private void UpdateFooterActions()
+    private async void AddRule_Click(object? sender, RoutedEventArgs e)
     {
-        if (ResetButton is null || SaveButton is null)
-        {
-            return;
-        }
-
-        var hideActions = Tabs.SelectedItem == ProfilesTab || Tabs.SelectedItem == LogTab;
-        var showActions = !hideActions;
-
-        ResetButton.Opacity = showActions ? 1 : 0;
-        SaveButton.Opacity = showActions ? 1 : 0;
-        ResetButton.IsHitTestVisible = showActions;
-        SaveButton.IsHitTestVisible = showActions;
-        ResetButton.Focusable = showActions;
-        SaveButton.Focusable = showActions;
-
-        var resetText = Tabs.SelectedItem == GamesTab
-            ? Localizer.Get("ClearList")
-            : Localizer.Get("ResetTab");
-
-        ResetButtonText.Text = resetText;
-        ToolTip.SetTip(ResetButton, resetText);
-    }
-
-    private void AddRule_Click(object? sender, RoutedEventArgs e)
-    {
-        AddStatusText.Text = string.Empty;
+        ClearStatus();
 
         var profile = GetComboText(RuleProfileCombo, string.Empty);
         if (string.IsNullOrWhiteSpace(profile))
         {
-            AddStatusText.Text = Localizer.Get("AddRuleNeedProfile");
+            SetStatus(Localizer.Get("AddRuleNeedProfile"), isError: true);
             return;
         }
 
         var profileId = DisplayProfileStore.ResolveId(profile);
         if (profileId is null)
         {
-            AddStatusText.Text = Localizer.Format("ProfileNotFound", profile);
+            SetStatus(Localizer.Format("ProfileNotFound", profile), isError: true);
             return;
         }
 
@@ -1265,103 +1267,102 @@ public sealed partial class SettingsWindow : Window
         }
         else
         {
-            AddStatusText.Text = Localizer.Get("AddRuleNeedGame");
+            SetStatus(Localizer.Get("AddRuleNeedGame"), isError: true);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(key))
         {
-            AddStatusText.Text = Localizer.Get("AddRuleUnknownGame");
+            SetStatus(Localizer.Get("AddRuleUnknownGame"), isError: true);
             return;
         }
 
+        var previous = new Dictionary<string, string>(_allRules, StringComparer.OrdinalIgnoreCase);
         _allRules[key] = profileId;
         RebuildRulesList();
 
         ManualProcessBox.Text = string.Empty;
         SteamGameCombo.SelectedItem = null;
-        AddStatusText.Text = Localizer.Format("AddRuleAdded", key, profileName);
-    }
 
-    private void RemoveRule_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Control { DataContext: GameRuleItem item })
+        if (await SaveGameRulesAsync(previous))
         {
-            _allRules.Remove(item.Key);
-            RebuildRulesList();
+            SetStatus(Localizer.Format("AddRuleAdded", key, profileName), isError: false);
         }
     }
 
-    private async void Reset_Click(object? sender, RoutedEventArgs e)
+    private async void RemoveRule_Click(object? sender, RoutedEventArgs e)
     {
-        if (Tabs.SelectedItem == GamesTab)
+        if (sender is not Control { DataContext: GameRuleItem item } || _isClosed)
         {
-            _allRules.Clear();
-            RebuildRulesList();
-            ManualProcessBox.Text = string.Empty;
-            SteamGameCombo.SelectedItem = null;
-            RuleProfileCombo.SelectedIndex = -1;
-            RuleProfileCombo.Text = string.Empty;
-            AddStatusText.Text = string.Empty;
-            SetStatus(Localizer.Get("Cleared"), isError: false);
             return;
         }
 
-        if (Tabs.SelectedItem == TvTab)
+        ClearStatus();
+
+        var previous = new Dictionary<string, string>(_allRules, StringComparer.OrdinalIgnoreCase);
+        _allRules.Remove(item.Key);
+        RebuildRulesList();
+
+        await SaveGameRulesAsync(previous);
+    }
+
+    private void QueueAutoSave()
+    {
+        if (!_initialized || _suppressAutoSave || _isClosed)
         {
-            var defaults = new AppSettings();
-            TVControlCheck.IsChecked = false;
-            HAServerBox.Text = defaults.HAServer;
-            HATokenBox.Text = string.Empty;
-            TVEntityBox.Text = defaults.TVEntity;
-            TVSourceBox.Text = string.Empty;
-            TVHdmiUriBox.Text = string.Empty;
-            TVStartupBox.Value = defaults.TVStartupSeconds;
-            TVAutoHomeCheck.IsChecked = false;
-            TVAutoOffCheck.IsChecked = false;
-            UpdateTvEnabled();
-            SetStatus(Localizer.Get("ResetDone"), isError: false);
             return;
         }
 
-        var generalDefaults = new AppSettings();
-        var profiles = DisplayProfileStore.ListProfileNames();
+        _ = AutoSaveAsync();
+    }
 
-        PopulateProfileCombo(ConsoleProfileCombo, profiles, generalDefaults.ConsoleMode);
-        PopulateProfileCombo(DesktopProfileCombo, profiles, generalDefaults.DesktopMode);
-        RuleProfileCombo.ItemsSource = new List<string>(profiles);
-
-        GracePeriodBox.Value = generalDefaults.GracePeriodSeconds;
-        WinHoldBox.Value = generalDefaults.WinHoldSeconds;
-        AutoSwitchCheck.IsChecked = false;
-        RequireSteamCheck.IsChecked = false;
-        AutostartCheck.IsChecked = false;
-
-        _suppressLanguageChange = true;
-        LanguageCombo.SelectedIndex = 0;
-        _suppressLanguageChange = false;
-
-        await ApplyLanguageAsync("system");
+    private async Task AutoSaveAsync()
+    {
+        await _saveGate.WaitAsync();
 
         try
         {
-            _working.Theme = "system";
-            await _onThemeChanged("system");
+            if (_isClosed)
+            {
+                return;
+            }
+
+            if (!TryBuildSettings(out var settings, out var error))
+            {
+                if (!_isClosed)
+                {
+                    SetStatus(error, isError: true);
+                }
+
+                return;
+            }
+
+            await _onSave(settings, AutostartCheck.IsChecked == true);
+            _working = settings;
+
+            if (!_isClosed)
+            {
+                ClearStatus();
+            }
         }
         catch (Exception ex)
         {
-            AppLogger.Error("Failed to reset theme", ex);
-        }
+            AppLogger.Error("Failed to apply settings", ex);
 
-        UpdateThemeIcon();
-        SetStatus(Localizer.Get("ResetDone"), isError: false);
+            if (!_isClosed)
+            {
+                SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            }
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
     }
 
-    private async void Save_Click(object? sender, RoutedEventArgs e)
+    private bool TryBuildSettings(out AppSettings settings, out string error)
     {
-        ClearStatus();
-
-        var settings = _working.Clone();
+        settings = _working.Clone();
         settings.GameProfiles = new Dictionary<string, string>(_allRules, StringComparer.OrdinalIgnoreCase);
         settings.Language = _working.Language;
 
@@ -1371,22 +1372,22 @@ public sealed partial class SettingsWindow : Window
         if (string.IsNullOrWhiteSpace(consoleText) ||
             string.IsNullOrWhiteSpace(desktopText))
         {
-            SetStatus(Localizer.Get("ValidationProfilesRequired"), isError: true);
-            return;
+            error = Localizer.Get("ValidationProfilesRequired");
+            return false;
         }
 
         var consoleId = DisplayProfileStore.ResolveId(consoleText);
         if (consoleId is null)
         {
-            SetStatus(Localizer.Format("ProfileNotFound", consoleText), isError: true);
-            return;
+            error = Localizer.Format("ProfileNotFound", consoleText);
+            return false;
         }
 
         var desktopId = DisplayProfileStore.ResolveId(desktopText);
         if (desktopId is null)
         {
-            SetStatus(Localizer.Format("ProfileNotFound", desktopText), isError: true);
-            return;
+            error = Localizer.Format("ProfileNotFound", desktopText);
+            return false;
         }
 
         settings.ConsoleMode = consoleId;
@@ -1409,56 +1410,83 @@ public sealed partial class SettingsWindow : Window
 
         if (settings.TVControl && string.IsNullOrWhiteSpace(settings.HAToken))
         {
-            SetStatus(Localizer.Get("ValidationTokenRequired"), isError: true);
-            return;
+            error = Localizer.Get("ValidationTokenRequired");
+            return false;
         }
 
         if (settings.TVControl && string.IsNullOrWhiteSpace(settings.HAServer))
         {
-            SetStatus(Localizer.Get("ValidationServerRequired"), isError: true);
-            return;
+            error = Localizer.Get("ValidationServerRequired");
+            return false;
         }
 
-        SetBusy(true);
+        error = string.Empty;
+        return true;
+    }
+
+    private async Task<bool> SaveGameRulesAsync(Dictionary<string, string> previousRules)
+    {
+        await _saveGate.WaitAsync();
 
         try
         {
-            await _onSave(settings, AutostartCheck.IsChecked == true);
+            if (_isClosed)
+            {
+                return false;
+            }
 
-            _working = settings;
-            SetStatus(Localizer.Get("Saved"), isError: false);
+            var rules = new Dictionary<string, string>(_allRules, StringComparer.OrdinalIgnoreCase);
+            await _onGameRulesChanged(rules);
+            _working.GameProfiles = new Dictionary<string, string>(rules, StringComparer.OrdinalIgnoreCase);
+            return true;
         }
         catch (Exception ex)
         {
-            AppLogger.Error("Failed to apply settings", ex);
-            SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            AppLogger.Error("Failed to save game profile rules", ex);
+
+            _allRules.Clear();
+            foreach (var pair in previousRules)
+            {
+                _allRules[pair.Key] = pair.Value;
+            }
+
+            RebuildRulesList();
+
+            if (!_isClosed)
+            {
+                SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            }
+
+            return false;
         }
         finally
         {
-            if (!_isClosed)
-            {
-                SetBusy(false);
-            }
+            _saveGate.Release();
         }
     }
 
     private void SetStatus(string text, bool isError)
     {
         _statusTimer?.Stop();
+        _statusFadeTimer?.Stop();
 
         var hasText = !string.IsNullOrWhiteSpace(text);
 
         StatusText.Text = text;
-        StatusPanel.IsVisible = hasText;
         StatusPanel.Classes.Set("success", hasText && !isError);
         StatusPanel.Classes.Set("error", hasText && isError);
 
-        if (isError || !hasText)
+        if (!hasText)
         {
+            StatusPanel.IsVisible = false;
             return;
         }
 
-        _statusTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        StatusPanel.Opacity = 1;
+        StatusPanel.IsVisible = true;
+
+        _statusTimer ??= new DispatcherTimer();
+        _statusTimer.Interval = TimeSpan.FromSeconds(isError ? 5 : 3);
         _statusTimer.Tick -= OnStatusTimerTick;
         _statusTimer.Tick += OnStatusTimerTick;
         _statusTimer.Start();
@@ -1468,29 +1496,36 @@ public sealed partial class SettingsWindow : Window
     {
         _statusTimer?.Stop();
 
+        if (_isClosed)
+        {
+            return;
+        }
+
+        StatusPanel.Opacity = 0;
+
+        _statusFadeTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _statusFadeTimer.Tick -= OnStatusFadeTimerTick;
+        _statusFadeTimer.Tick += OnStatusFadeTimerTick;
+        _statusFadeTimer.Start();
+    }
+
+    private void OnStatusFadeTimerTick(object? sender, EventArgs e)
+    {
+        _statusFadeTimer?.Stop();
+
         if (!_isClosed)
         {
-            StatusText.Text = string.Empty;
             StatusPanel.IsVisible = false;
+            StatusText.Text = string.Empty;
         }
     }
 
     private void ClearStatus()
     {
         _statusTimer?.Stop();
+        _statusFadeTimer?.Stop();
         StatusText.Text = string.Empty;
         StatusPanel.IsVisible = false;
-    }
-
-    private void SetBusy(bool busy)
-    {
-        SaveButton.IsEnabled = !busy;
-        Tabs.IsEnabled = !busy;
-
-        foreach (var button in GetNavButtons())
-        {
-            button.IsEnabled = !busy;
-        }
     }
 
     private static string GetComboText(ComboBox combo, string fallback)

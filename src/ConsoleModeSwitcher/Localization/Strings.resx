@@ -98,8 +98,6 @@
   <data name="ProcessSuffix" xml:space="preserve"><value>{0} (process)</value></data>
 
   <data name="Save" xml:space="preserve"><value>Save</value></data>
-  <data name="ResetTab" xml:space="preserve"><value>Reset tab</value></data>
-  <data name="ClearList" xml:space="preserve"><value>Clear list</value></data>
   <data name="Saved" xml:space="preserve"><value>Saved</value></data>
   <data name="ResetDone" xml:space="preserve"><value>Tab values reset (not saved yet).</value></data>
   <data name="Cleared" xml:space="preserve"><value>List cleared (not saved yet).</value></data>

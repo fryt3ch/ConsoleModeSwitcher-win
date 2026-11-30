@@ -98,8 +98,6 @@
   <data name="ProcessSuffix" xml:space="preserve"><value>{0} (процесс)</value></data>
 
   <data name="Save" xml:space="preserve"><value>Сохранить</value></data>
-  <data name="ResetTab" xml:space="preserve"><value>Сбросить вкладку</value></data>
-  <data name="ClearList" xml:space="preserve"><value>Очистить список</value></data>
   <data name="Saved" xml:space="preserve"><value>Сохранено</value></data>
   <data name="ResetDone" xml:space="preserve"><value>Значения вкладки сброшены (ещё не сохранены).</value></data>
   <data name="Cleared" xml:space="preserve"><value>Список очищен (ещё не сохранён).</value></data>

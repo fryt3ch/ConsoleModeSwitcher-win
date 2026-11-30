@@ -138,6 +138,38 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         Start();
     }
 
+    public async Task UpdateSettingsAsync(AppSettings settings, Dictionary<string, string> rules)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            _settings = settings;
+            _monitoringEnabled = settings.MonitoringEnabled;
+            BuildRuleIndex(rules);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        PublishState();
+    }
+
+    public async Task UpdateRulesAsync(Dictionary<string, string> rules)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            BuildRuleIndex(rules);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        AppLogger.Info("Game profile rules updated.");
+    }
+
     public async Task SetMonitoringEnabledAsync(bool enabled)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
