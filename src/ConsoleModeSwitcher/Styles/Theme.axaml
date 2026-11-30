@@ -250,12 +250,12 @@
     </Style>
 
     <Style Selector="Button.nav.selected">
-        <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundAccentBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
     </Style>
 
     <Style Selector="Button.nav.selected:pointerover">
-        <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentMediumBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAccentBrush}" />
     </Style>
 
     <!-- Window caption buttons -->
