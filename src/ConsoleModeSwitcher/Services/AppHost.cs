@@ -98,6 +98,7 @@ public sealed class AppHost : IEngineStatusProvider
                 ApplySettingsAsync,
                 SetLanguageAsync,
                 SetThemeAsync,
+                ToggleMonitoringAsync,
                 this);
 
             window.Closed += (_, _) => _settingsWindow = null;

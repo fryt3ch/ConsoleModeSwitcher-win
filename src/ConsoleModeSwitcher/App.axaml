@@ -20,6 +20,9 @@
                     <SolidColorBrush x:Key="StatusSuccessTextBrush" Color="#FF107C10" />
                     <SolidColorBrush x:Key="StatusErrorBgBrush" Color="#1AC42B1C" />
                     <SolidColorBrush x:Key="StatusErrorTextBrush" Color="#FFC42B1C" />
+                    <SolidColorBrush x:Key="GamepadPillBackgroundBrush" Color="#F21F1F1F" />
+                    <SolidColorBrush x:Key="GamepadPillBorderBrush" Color="#33FFFFFF" />
+                    <SolidColorBrush x:Key="GamepadPillForegroundBrush" Color="#FFFFFFFF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FF202020" />
@@ -34,6 +37,9 @@
                     <SolidColorBrush x:Key="StatusSuccessTextBrush" Color="#FF6FD77A" />
                     <SolidColorBrush x:Key="StatusErrorBgBrush" Color="#2AC42B1C" />
                     <SolidColorBrush x:Key="StatusErrorTextBrush" Color="#FFFF8A80" />
+                    <SolidColorBrush x:Key="GamepadPillBackgroundBrush" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="GamepadPillBorderBrush" Color="#4DFFFFFF" />
+                    <SolidColorBrush x:Key="GamepadPillForegroundBrush" Color="#FFFFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 

@@ -85,19 +85,23 @@ public static class XInput
         return _getState is not null ? _getState(userIndex, ref state) : 0x8007007E;
     }
 
-    public static bool IsControllerConnected()
+    public static int GetConnectedControllerCount()
     {
+        var count = 0;
+
         for (uint i = 0; i < 4; i++)
         {
             var state = new XINPUT_STATE();
             if (GetState(i, ref state) == 0)
             {
-                return true;
+                count++;
             }
         }
 
-        return false;
+        return count;
     }
+
+    public static bool IsControllerConnected() => GetConnectedControllerCount() > 0;
 
     public static bool IsGuideButtonPressed()
     {

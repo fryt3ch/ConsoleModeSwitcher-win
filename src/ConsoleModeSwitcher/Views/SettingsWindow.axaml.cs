@@ -18,6 +18,7 @@ public sealed partial class SettingsWindow : Window
     private readonly Func<AppSettings, bool, Task> _onSave;
     private readonly Func<string, Task> _onLanguageChanged;
     private readonly Func<string, Task> _onThemeChanged;
+    private readonly Func<Task> _onToggleMonitoring;
     private readonly IEngineStatusProvider _engineStatus;
     private readonly Dictionary<string, string> _allRules;
     private readonly ConcurrentQueue<string> _logQueue = new();
@@ -37,6 +38,7 @@ public sealed partial class SettingsWindow : Window
     private bool _logSubscribed;
     private bool _refreshingProfileList;
     private bool _suppressProfileSelection;
+    private bool _togglingMonitoring;
     private List<ProfileListItem> _profileItems = new();
 
     public SettingsWindow(
@@ -44,6 +46,7 @@ public sealed partial class SettingsWindow : Window
         Func<AppSettings, bool, Task> onSave,
         Func<string, Task> onLanguageChanged,
         Func<string, Task> onThemeChanged,
+        Func<Task> onToggleMonitoring,
         IEngineStatusProvider engineStatus)
     {
         _working = settings;
@@ -53,6 +56,7 @@ public sealed partial class SettingsWindow : Window
         _onSave = onSave;
         _onLanguageChanged = onLanguageChanged;
         _onThemeChanged = onThemeChanged;
+        _onToggleMonitoring = onToggleMonitoring;
         _engineStatus = engineStatus;
 
         InitializeComponent();
@@ -82,6 +86,8 @@ public sealed partial class SettingsWindow : Window
 
         _engineStatus.StateChanged += OnEngineStatusChanged;
         UpdateMonitoringStatus();
+        UpdateModeStatus();
+        UpdateGamepadStatus();
     }
 
     private void OnOpened(object? sender, EventArgs e)
@@ -314,6 +320,8 @@ public sealed partial class SettingsWindow : Window
         {
             return;
         }
+
+        UpdateGamepadStatus();
 
         if (Tabs.SelectedItem == GeneralTab)
         {
@@ -934,6 +942,7 @@ public sealed partial class SettingsWindow : Window
             if (!_isClosed)
             {
                 UpdateMonitoringStatus();
+                UpdateModeStatus();
             }
         });
     }
@@ -949,6 +958,66 @@ public sealed partial class SettingsWindow : Window
         MonitoringStatusText.Text = Localizer.Get(active ? "ActiveStatus" : "InactiveStatus");
         MonitoringStatusBadge.Classes.Set("active", active);
         MonitoringStatusBadge.Classes.Set("inactive", !active);
+    }
+
+    private void UpdateModeStatus()
+    {
+        if (ModeStatusText is null || ModeStatusBadge is null)
+        {
+            return;
+        }
+
+        var isConsole = _engineStatus.CurrentState.IsConsole;
+        ModeStatusText.Text = Localizer.Get(isConsole ? "ModeConsoleShort" : "ModeDesktopShort");
+        ModeStatusBadge.Classes.Set("console", isConsole);
+        ModeStatusBadge.Classes.Set("desktop", !isConsole);
+    }
+
+    private void UpdateGamepadStatus()
+    {
+        if (GamepadCountText is null || GamepadStatusBadge is null)
+        {
+            return;
+        }
+
+        var count = XInput.GetConnectedControllerCount();
+        GamepadCountText.Text = count.ToString();
+        GamepadStatusBadge.Classes.Set("empty", count == 0);
+        ToolTip.SetTip(GamepadStatusBadge, Localizer.Format("GamepadsConnected", count));
+    }
+
+    private async void MonitoringStatusBadge_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_isClosed || _togglingMonitoring)
+        {
+            return;
+        }
+
+        var point = e.GetCurrentPoint(MonitoringStatusBadge);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _togglingMonitoring = true;
+
+        try
+        {
+            await _onToggleMonitoring();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to toggle monitoring", ex);
+            if (!_isClosed)
+            {
+                SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            }
+        }
+        finally
+        {
+            _togglingMonitoring = false;
+        }
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
@@ -1094,6 +1163,8 @@ public sealed partial class SettingsWindow : Window
         UpdateHeaderSubtitle();
         UpdateMaximizeIcon();
         UpdateMonitoringStatus();
+        UpdateModeStatus();
+        UpdateGamepadStatus();
         RebuildRulesList();
 
         if (_gamesLoaded)

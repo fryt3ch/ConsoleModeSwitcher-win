@@ -36,11 +36,38 @@
                         <TextBlock Text="{Binding [AppName], Source={x:Static loc:Localizer.Instance}}"
                                    FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <Border x:Name="MonitoringStatusBadge" Classes="statusBadge"
-                                VerticalAlignment="Center">
+                                VerticalAlignment="Center"
+                                Cursor="Hand"
+                                Win32Properties.NonClientHitTestResult="Client"
+                                PointerPressed="MonitoringStatusBadge_PointerPressed"
+                                ToolTip.Tip="{Binding [MonitoringToggleTooltip], Source={x:Static loc:Localizer.Instance}}">
                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                 <Ellipse Width="8" Height="8" VerticalAlignment="Center" />
                                 <TextBlock x:Name="MonitoringStatusText" FontSize="11"
                                            FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="ModeStatusBadge" Classes="modeBadge"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding [ModeBadgeTooltip], Source={x:Static loc:Localizer.Instance}}">
+                            <TextBlock x:Name="ModeStatusText" FontSize="11"
+                                       FontWeight="Medium" VerticalAlignment="Center" />
+                        </Border>
+                        <Border x:Name="GamepadStatusBadge" Classes="gamepadPill"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding [GamepadsBadgeTooltip], Source={x:Static loc:Localizer.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <Viewbox Width="13" Height="13" Stretch="Uniform"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="{StaticResource IconGamepad}"
+                                              Fill="{DynamicResource GamepadPillForegroundBrush}"
+                                              Stretch="None" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock x:Name="GamepadCountText" Text="0" FontSize="11"
+                                           FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource GamepadPillForegroundBrush}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

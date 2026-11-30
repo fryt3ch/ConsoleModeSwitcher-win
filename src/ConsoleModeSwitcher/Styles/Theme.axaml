@@ -153,6 +153,54 @@
         <Setter Property="Foreground" Value="{DynamicResource StatusErrorTextBrush}" />
     </Style>
 
+    <Style Selector="Border.statusBadge:pointerover">
+        <Setter Property="Opacity" Value="0.85" />
+    </Style>
+
+    <!-- Header mode and gamepad pills -->
+    <Style Selector="Border.modeBadge">
+        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="9,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Border.modeBadge TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+
+    <Style Selector="Border.modeBadge.console">
+        <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightListAccentMediumBrush}" />
+    </Style>
+
+    <Style Selector="Border.modeBadge.console TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundAccentBrush}" />
+    </Style>
+
+    <Style Selector="Border.gamepadPill">
+        <Setter Property="Background" Value="{DynamicResource GamepadPillBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GamepadPillBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="9,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Border.gamepadPill TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource GamepadPillForegroundBrush}" />
+    </Style>
+
+    <Style Selector="Border.gamepadPill Path">
+        <Setter Property="Fill" Value="{DynamicResource GamepadPillForegroundBrush}" />
+    </Style>
+
+    <Style Selector="Border.gamepadPill.empty">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
     <!-- Status bar -->
     <Style Selector="Border.statusBar">
         <Setter Property="CornerRadius" Value="8" />
