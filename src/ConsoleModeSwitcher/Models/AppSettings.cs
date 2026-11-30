@@ -3,6 +3,7 @@ namespace ConsoleModeSwitcher.Models;
 public sealed class AppSettings
 {
     public string Language { get; set; } = "system";
+    public string Theme { get; set; } = "system";
     public string ConsoleMode { get; set; } = "TV";
     public string DesktopMode { get; set; } = "Desktop";
 

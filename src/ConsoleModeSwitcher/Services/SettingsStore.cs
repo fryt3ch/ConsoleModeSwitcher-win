@@ -53,6 +53,7 @@ public static class SettingsStore
     private static void Normalize(AppSettings settings)
     {
         settings.Language = Localizer.Normalize(settings.Language);
+        settings.Theme = ThemeService.Normalize(settings.Theme);
 
         if (string.IsNullOrWhiteSpace(settings.ConsoleMode))
         {

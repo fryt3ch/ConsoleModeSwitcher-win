@@ -137,7 +137,7 @@
   <data name="ProfilesDescription" xml:space="preserve"><value>Создайте профиль из текущей конфигурации, затем назначьте его для режима консоли или рабочего стола.</value></data>
   <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Профили хранятся в %APPDATA%\ConsoleModeSwitcher\profiles. Наведите на профиль, чтобы увидеть его параметры.</value></data>
   <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Имя профиля</value></data>
-  <data name="CreateFromCurrent" xml:space="preserve"><value>Создать из текущей</value></data>
+  <data name="CreateFromCurrent" xml:space="preserve"><value>Создать новый</value></data>
   <data name="CreateFromCurrentTooltip" xml:space="preserve"><value>Сохранить текущую конфигурацию дисплеев как новый профиль.</value></data>
   <data name="RenameProfile" xml:space="preserve"><value>Переименовать</value></data>
   <data name="RenameProfileTooltip" xml:space="preserve"><value>Переименовать выбранный профиль. Используемые профили переименовать нельзя.</value></data>
@@ -175,4 +175,17 @@
   <data name="ProfileTooltipReadError" xml:space="preserve"><value>Не удалось прочитать профиль.</value></data>
   <data name="ProfileTooltipHdr" xml:space="preserve"><value>HDR: {0}</value></data>
   <data name="ProfileTooltipAdvancedColor" xml:space="preserve"><value>Расширенный цвет: {0}</value></data>
+
+  <data name="SectionConnection" xml:space="preserve"><value>Подключение</value></data>
+  <data name="SectionRouting" xml:space="preserve"><value>Маршрутизация</value></data>
+  <data name="SectionAutomation" xml:space="preserve"><value>Автоматизация</value></data>
+  <data name="UsedBadge" xml:space="preserve"><value>Используется</value></data>
+  <data name="EmptyProfiles" xml:space="preserve"><value>Профилей пока нет. Создайте ниже.</value></data>
+  <data name="SwitchToLight" xml:space="preserve"><value>Переключить на светлую тему</value></data>
+  <data name="SwitchToDark" xml:space="preserve"><value>Переключить на тёмную тему</value></data>
+
+  <data name="Minimize" xml:space="preserve"><value>Свернуть</value></data>
+  <data name="Maximize" xml:space="preserve"><value>Развернуть</value></data>
+  <data name="Restore" xml:space="preserve"><value>Восстановить</value></data>
+  <data name="CloseWindow" xml:space="preserve"><value>Закрыть</value></data>
 </root>

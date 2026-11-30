@@ -137,7 +137,7 @@
   <data name="ProfilesDescription" xml:space="preserve"><value>Create a profile from the current layout, then assign it to Console or Desktop mode.</value></data>
   <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Profiles are stored in %APPDATA%\ConsoleModeSwitcher\profiles. Hover over a profile to see its parameters.</value></data>
   <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Profile name</value></data>
-  <data name="CreateFromCurrent" xml:space="preserve"><value>Create from current</value></data>
+  <data name="CreateFromCurrent" xml:space="preserve"><value>Create new</value></data>
   <data name="CreateFromCurrentTooltip" xml:space="preserve"><value>Capture the current display configuration as a new profile.</value></data>
   <data name="RenameProfile" xml:space="preserve"><value>Rename</value></data>
   <data name="RenameProfileTooltip" xml:space="preserve"><value>Rename the selected profile. Profiles in use cannot be renamed.</value></data>
@@ -175,4 +175,17 @@
   <data name="ProfileTooltipReadError" xml:space="preserve"><value>Could not read the profile.</value></data>
   <data name="ProfileTooltipHdr" xml:space="preserve"><value>HDR: {0}</value></data>
   <data name="ProfileTooltipAdvancedColor" xml:space="preserve"><value>Advanced color: {0}</value></data>
+
+  <data name="SectionConnection" xml:space="preserve"><value>Connection</value></data>
+  <data name="SectionRouting" xml:space="preserve"><value>Routing</value></data>
+  <data name="SectionAutomation" xml:space="preserve"><value>Automation</value></data>
+  <data name="UsedBadge" xml:space="preserve"><value>In use</value></data>
+  <data name="EmptyProfiles" xml:space="preserve"><value>No display profiles yet. Create one below.</value></data>
+  <data name="SwitchToLight" xml:space="preserve"><value>Switch to light theme</value></data>
+  <data name="SwitchToDark" xml:space="preserve"><value>Switch to dark theme</value></data>
+
+  <data name="Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
+  <data name="Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="CloseWindow" xml:space="preserve"><value>Close</value></data>
 </root>

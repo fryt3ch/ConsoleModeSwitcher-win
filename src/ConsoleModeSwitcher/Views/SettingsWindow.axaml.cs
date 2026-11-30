@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -15,6 +17,7 @@ public sealed partial class SettingsWindow : Window
 
     private readonly Func<AppSettings, bool, Task> _onSave;
     private readonly Func<string, Task> _onLanguageChanged;
+    private readonly Func<string, Task> _onThemeChanged;
     private readonly Dictionary<string, string> _allRules;
     private readonly ConcurrentQueue<string> _logQueue = new();
     private readonly List<string> _logLines = new();
@@ -38,7 +41,8 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(
         AppSettings settings,
         Func<AppSettings, bool, Task> onSave,
-        Func<string, Task> onLanguageChanged)
+        Func<string, Task> onLanguageChanged,
+        Func<string, Task> onThemeChanged)
     {
         _working = settings;
         _allRules = new Dictionary<string, string>(
@@ -46,6 +50,7 @@ public sealed partial class SettingsWindow : Window
             StringComparer.OrdinalIgnoreCase);
         _onSave = onSave;
         _onLanguageChanged = onLanguageChanged;
+        _onThemeChanged = onThemeChanged;
 
         InitializeComponent();
 
@@ -61,10 +66,16 @@ public sealed partial class SettingsWindow : Window
         Closed += OnClosed;
         TVControlCheck.Click += (_, _) => UpdateTvEnabled();
 
+        PropertyChanged += OnWindowPropertyChanged;
+
         LoadSettings();
         _suppressLanguageChange = false;
         _initialized = true;
         UpdateFooterActions();
+        UpdateThemeIcon();
+        UpdateNavSelection();
+        UpdateHeaderSubtitle();
+        UpdateMaximizeIcon();
     }
 
     private void OnOpened(object? sender, EventArgs e)
@@ -78,6 +89,15 @@ public sealed partial class SettingsWindow : Window
         _logFlushTimer.Tick += (_, _) => FlushLogBuffer();
         _logFlushTimer.Start();
 
+        if (Application.Current is not null)
+        {
+            Application.Current.ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        }
+
+        UpdateWindowBackground();
+        ApplyWindowChrome();
+        UpdateNavSelection();
+        UpdateHeaderSubtitle();
         RefreshProfiles();
         RefreshProfileList();
         _ = RefreshGamesAsync();
@@ -95,6 +115,13 @@ public sealed partial class SettingsWindow : Window
 
         _statusTimer?.Stop();
         _statusTimer = null;
+
+        PropertyChanged -= OnWindowPropertyChanged;
+
+        if (Application.Current is not null)
+        {
+            Application.Current.ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+        }
 
         if (_logSubscribed)
         {
@@ -339,6 +366,8 @@ public sealed partial class SettingsWindow : Window
         try
         {
             var items = DisplayProfileStore.GetProfileItems();
+            ProfilesEmptyText.IsVisible = items.Count == 0;
+
             if (SameProfileItems(_profileItems, items))
             {
                 return;
@@ -346,9 +375,16 @@ public sealed partial class SettingsWindow : Window
 
             var selectedName = (ProfilesList.SelectedItem as ProfileListItem)?.Name;
 
+            var used = GetUsedProfiles();
+            foreach (var item in items)
+            {
+                item.IsUsed = used.Contains(item.Name);
+            }
+
             _suppressProfileSelection = true;
             ProfilesList.ItemsSource = items;
             _profileItems = items.ToList();
+            ProfilesEmptyText.IsVisible = _profileItems.Count == 0;
 
             if (!string.IsNullOrWhiteSpace(selectedName))
             {
@@ -357,6 +393,7 @@ public sealed partial class SettingsWindow : Window
             }
 
             _suppressProfileSelection = false;
+            UpdateProfileActions();
         }
         catch (Exception ex)
         {
@@ -410,6 +447,24 @@ public sealed partial class SettingsWindow : Window
         {
             ProfileNameBox.Text = item.Name;
         }
+
+        UpdateProfileActions();
+    }
+
+    private void UpdateProfileActions()
+    {
+        if (ApplyProfileButton is null ||
+            RenameProfileButton is null ||
+            DeleteProfileButton is null)
+        {
+            return;
+        }
+
+        var hasSelection = ProfilesList.SelectedItem is ProfileListItem;
+
+        ApplyProfileButton.IsVisible = hasSelection;
+        RenameProfileButton.IsVisible = hasSelection;
+        DeleteProfileButton.IsVisible = hasSelection;
     }
 
     private void CreateProfile_Click(object? sender, RoutedEventArgs e)
@@ -495,6 +550,29 @@ public sealed partial class SettingsWindow : Window
         SetStatus(
             success ? Localizer.Get("ProfileApplied") : Localizer.Get(errorKey ?? "ProfileApplyFailed"),
             isError: !success);
+    }
+
+    private HashSet<string> GetUsedProfiles()
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Add(string? profile)
+        {
+            if (!string.IsNullOrWhiteSpace(profile))
+            {
+                used.Add(profile.Trim());
+            }
+        }
+
+        Add(GetComboText(ConsoleProfileCombo, _working.ConsoleMode));
+        Add(GetComboText(DesktopProfileCombo, _working.DesktopMode));
+
+        foreach (var profile in _allRules.Values)
+        {
+            Add(profile);
+        }
+
+        return used;
     }
 
     private bool IsProfileInUse(string name)
@@ -665,6 +743,8 @@ public sealed partial class SettingsWindow : Window
 
         ClearStatus();
         UpdateFooterActions();
+        UpdateNavSelection();
+        UpdateHeaderSubtitle();
 
         if (Tabs.SelectedItem == ProfilesTab)
         {
@@ -725,6 +805,249 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            UpdateThemeIcon();
+            UpdateWindowBackground();
+        });
+    }
+
+    private void UpdateWindowBackground()
+    {
+        var level = ActualTransparencyLevel;
+        var needsSolidBackground =
+            level == WindowTransparencyLevel.None ||
+            level == WindowTransparencyLevel.Transparent;
+
+        Background = needsSolidBackground
+            ? this.FindResource("AppBackgroundBrush") as IBrush
+            : Brushes.Transparent;
+    }
+
+    private void ApplyWindowChrome()
+    {
+        try
+        {
+            Win32Properties.SetWindowCornerPreference(
+                this,
+                Win32Properties.WindowCornerPreference.Round);
+        }
+        catch
+        {
+            // Older Windows versions do not support rounded corner preferences.
+        }
+
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            return;
+        }
+
+        try
+        {
+            var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (handle == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var borderColorNone = unchecked((int)DwmColorNone);
+            _ = DwmSetWindowAttribute(
+                handle,
+                DwmBorderColor,
+                ref borderColorNone,
+                sizeof(int));
+
+            var borderThickness = 0;
+            _ = DwmSetWindowAttribute(
+                handle,
+                DwmVisibleFrameBorderThickness,
+                ref borderThickness,
+                sizeof(int));
+        }
+        catch
+        {
+            // Window frame customization is only available on Windows 11.
+        }
+    }
+
+    private const uint DwmColorNone = 0xFFFFFFFE;
+    private const int DwmBorderColor = 34;
+    private const int DwmVisibleFrameBorderThickness = 37;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd,
+        int attribute,
+        ref int value,
+        int size);
+
+    private async void ThemeButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        var previous = _working.Theme;
+        var next = ThemeService.IsDarkEffective() ? "light" : "dark";
+        _working.Theme = next;
+
+        try
+        {
+            await _onThemeChanged(next);
+        }
+        catch (Exception ex)
+        {
+            _working.Theme = previous;
+            AppLogger.Error("Failed to change theme", ex);
+            SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+        }
+
+        UpdateThemeIcon();
+    }
+
+    private void UpdateThemeIcon()
+    {
+        if (ThemeIcon is null || ThemeButton is null)
+        {
+            return;
+        }
+
+        var isDark = ThemeService.IsDarkEffective();
+        ThemeIcon.Data = this.FindResource(isDark ? "IconSun" : "IconMoon") as Geometry;
+        ToolTip.SetTip(ThemeButton, Localizer.Get(isDark ? "SwitchToLight" : "SwitchToDark"));
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if ((e.KeyModifiers & KeyModifiers.Control) != 0 && e.Key == Key.S)
+        {
+            e.Handled = true;
+            Save_Click(sender, e);
+            return;
+        }
+
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            Close();
+            return;
+        }
+
+        if ((e.KeyModifiers & KeyModifiers.Control) != 0)
+        {
+            var index = e.Key switch
+            {
+                Key.D1 or Key.NumPad1 => 0,
+                Key.D2 or Key.NumPad2 => 1,
+                Key.D3 or Key.NumPad3 => 2,
+                Key.D4 or Key.NumPad4 => 3,
+                Key.D5 or Key.NumPad5 => 4,
+                _ => -1,
+            };
+
+            if (index >= 0)
+            {
+                Tabs.SelectedIndex = index;
+                e.Handled = true;
+            }
+        }
+    }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == WindowStateProperty)
+        {
+            UpdateMaximizeIcon();
+        }
+    }
+
+    private void UpdateMaximizeIcon()
+    {
+        if (MaximizeIcon is null || MaximizeButton is null)
+        {
+            return;
+        }
+
+        var maximized = WindowState == WindowState.Maximized;
+        MaximizeIcon.Text = maximized ? "\uE923" : "\uE922";
+        ToolTip.SetTip(MaximizeButton, Localizer.Get(maximized ? "Restore" : "Maximize"));
+    }
+
+    private void MinimizeButton_Click(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void MaximizeButton_Click(object? sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    private void CloseButton_Click(object? sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void Nav_Click(object? sender, RoutedEventArgs e)
+    {
+        var index = SectionIndex((sender as Control)?.Tag as string);
+        if (index >= 0)
+        {
+            Tabs.SelectedIndex = index;
+        }
+    }
+
+    private void UpdateNavSelection()
+    {
+        var buttons = GetNavButtons();
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            buttons[i].Classes.Set("selected", i == Tabs.SelectedIndex);
+        }
+    }
+
+    private void UpdateHeaderSubtitle()
+    {
+        if (HeaderSubtitle is not null)
+        {
+            HeaderSubtitle.Text = Localizer.Get(SectionKey(Tabs.SelectedIndex));
+        }
+    }
+
+    private Button[] GetNavButtons() =>
+    [
+        NavGeneralButton,
+        NavProfilesButton,
+        NavTvButton,
+        NavGamesButton,
+        NavLogButton,
+    ];
+
+    private static string SectionKey(int index) => index switch
+    {
+        0 => "TabGeneral",
+        1 => "TabProfiles",
+        2 => "TabTv",
+        3 => "TabGames",
+        4 => "TabLog",
+        _ => "Settings",
+    };
+
+    private static int SectionIndex(string? key) => key switch
+    {
+        "TabGeneral" => 0,
+        "TabProfiles" => 1,
+        "TabTv" => 2,
+        "TabGames" => 3,
+        "TabLog" => 4,
+        _ => -1,
+    };
+
     private void RefreshDynamicTexts()
     {
         ClearStatus();
@@ -735,6 +1058,10 @@ public sealed partial class SettingsWindow : Window
         RefreshProfileList();
 
         UpdateFooterActions();
+        UpdateThemeIcon();
+        UpdateNavSelection();
+        UpdateHeaderSubtitle();
+        UpdateMaximizeIcon();
         RebuildRulesList();
 
         if (_gamesLoaded)
@@ -762,13 +1089,21 @@ public sealed partial class SettingsWindow : Window
         }
 
         var hideActions = Tabs.SelectedItem == ProfilesTab || Tabs.SelectedItem == LogTab;
+        var showActions = !hideActions;
 
-        ResetButton.IsVisible = !hideActions;
-        SaveButton.IsVisible = !hideActions;
+        ResetButton.Opacity = showActions ? 1 : 0;
+        SaveButton.Opacity = showActions ? 1 : 0;
+        ResetButton.IsHitTestVisible = showActions;
+        SaveButton.IsHitTestVisible = showActions;
+        ResetButton.Focusable = showActions;
+        SaveButton.Focusable = showActions;
 
-        ResetButton.Content = Tabs.SelectedItem == GamesTab
+        var resetText = Tabs.SelectedItem == GamesTab
             ? Localizer.Get("ClearList")
             : Localizer.Get("ResetTab");
+
+        ResetButtonText.Text = resetText;
+        ToolTip.SetTip(ResetButton, resetText);
     }
 
     private void AddRule_Click(object? sender, RoutedEventArgs e)
@@ -877,6 +1212,18 @@ public sealed partial class SettingsWindow : Window
         _suppressLanguageChange = false;
 
         await ApplyLanguageAsync("system");
+
+        try
+        {
+            _working.Theme = "system";
+            await _onThemeChanged("system");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to reset theme", ex);
+        }
+
+        UpdateThemeIcon();
         SetStatus(Localizer.Get("ResetDone"), isError: false);
     }
 
@@ -963,10 +1310,14 @@ public sealed partial class SettingsWindow : Window
     {
         _statusTimer?.Stop();
 
-        StatusText.Text = text;
-        StatusText.Foreground = isError ? Brushes.Firebrick : Brushes.ForestGreen;
+        var hasText = !string.IsNullOrWhiteSpace(text);
 
-        if (isError || string.IsNullOrWhiteSpace(text))
+        StatusText.Text = text;
+        StatusPanel.IsVisible = hasText;
+        StatusPanel.Classes.Set("success", hasText && !isError);
+        StatusPanel.Classes.Set("error", hasText && isError);
+
+        if (isError || !hasText)
         {
             return;
         }
@@ -984,6 +1335,7 @@ public sealed partial class SettingsWindow : Window
         if (!_isClosed)
         {
             StatusText.Text = string.Empty;
+            StatusPanel.IsVisible = false;
         }
     }
 
@@ -991,12 +1343,18 @@ public sealed partial class SettingsWindow : Window
     {
         _statusTimer?.Stop();
         StatusText.Text = string.Empty;
+        StatusPanel.IsVisible = false;
     }
 
     private void SetBusy(bool busy)
     {
         SaveButton.IsEnabled = !busy;
         Tabs.IsEnabled = !busy;
+
+        foreach (var button in GetNavButtons())
+        {
+            button.IsEnabled = !busy;
+        }
     }
 
     private static string GetComboText(ComboBox combo, string fallback)

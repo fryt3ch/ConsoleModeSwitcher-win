@@ -25,7 +25,8 @@ public sealed class AppHost
         AppPaths.EnsureCreated();
         _settings = SettingsStore.Load();
         Localizer.Instance.SetLanguage(_settings.Language);
-        AppLogger.Info($"UI language: {Localizer.Instance.Language}.");
+        ThemeService.Apply(_settings.Theme);
+        AppLogger.Info($"UI language: {Localizer.Instance.Language}, theme: {_settings.Theme}.");
 
         if (DisplayProfileStore.EnsureDesktopProfile(_settings))
         {
@@ -55,7 +56,8 @@ public sealed class AppHost
             var window = new SettingsWindow(
                 _settings.Clone(),
                 ApplySettingsAsync,
-                SetLanguageAsync);
+                SetLanguageAsync,
+                SetThemeAsync);
 
             window.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow = window;
@@ -82,6 +84,8 @@ public sealed class AppHost
         SettingsStore.Save(settings);
         _settings = settings;
 
+        ThemeService.Apply(settings.Theme);
+
         var language = Localizer.Normalize(settings.Language);
         if (!string.Equals(Localizer.Instance.Language, language, StringComparison.Ordinal))
         {
@@ -107,6 +111,18 @@ public sealed class AppHost
         _tray?.RefreshLocalization();
 
         AppLogger.Info($"Language set to {language}.");
+        return Task.CompletedTask;
+    }
+
+    public Task SetThemeAsync(string theme)
+    {
+        theme = ThemeService.Normalize(theme);
+        _settings.Theme = theme;
+
+        SettingsStore.Save(_settings);
+        ThemeService.Apply(theme);
+
+        AppLogger.Info($"Theme set to {theme}.");
         return Task.CompletedTask;
     }
 
