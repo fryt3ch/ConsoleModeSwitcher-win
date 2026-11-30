@@ -127,8 +127,6 @@ On first launch, if no profiles exist, the app creates a **Desktop** profile fro
 current displays. A Console profile is not created automatically — create it yourself
 and assign it in General. Console Mode is blocked until that profile exists.
 
-Existing MonitorSwitcher XML profiles are not imported.
-
 ### Log
 The rightmost **Log** tab shows a live view of the current log (last 2000 lines, refreshed
 automatically). **Export log** saves the current `app.log` to a file of your choice.
