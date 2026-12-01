@@ -16,6 +16,8 @@
 
 <p align="center"><b>Windows 10 1809+ / Windows 11 only.</b></p>
 
+<img width="1229" height="928" alt="Screenshot 2026-12-01 200406" src="https://github.com/user-attachments/assets/6f317512-3631-422c-81e0-8f1d2271283c" />
+
 ---
 
 ## How it works
@@ -52,6 +54,7 @@ Display profiles are managed by the app itself — no extra tools are required.
 Autostart uses `--hidden`.
 
 ## Tray menu
+<img width="283" height="200" alt="Screenshot 2026-12-01 200451" src="https://github.com/user-attachments/assets/ea3abaa4-4753-4dfe-9e57-86a739f3999c" />
 
 Right-click the tray icon:
 
@@ -73,6 +76,8 @@ Changing the language applies immediately and is saved automatically.
 Hover over labels for short explanations — details live in tooltips to keep the form compact.
 
 ### General
+<img width="1229" height="928" alt="Screenshot 2026-12-01 200406" src="https://github.com/user-attachments/assets/32dedfe6-aebf-43cc-b2f0-f4a78b0cbccb" />
+
 - **Interface** — language (System / Russian / English)
 - Grace period (seconds) and Win-key hold time
 - Auto switch on controller connect, Require Steam
@@ -86,6 +91,9 @@ profile is managed by the app automatically and no longer needs to be selected.
 The **Data folder** button (bottom-left) opens `%APPDATA%\ConsoleModeSwitcher` in Explorer.
 
 ### TV Control
+<img width="1251" height="935" alt="Screenshot 2026-12-01 200426" src="https://github.com/user-attachments/assets/429fecb3-792a-43be-a781-732e1d3bde49" />
+
+
 - Home Assistant server and long-lived access token
 - TV entity, HDMI source and/or HDMI deep-link URI
 - Delay after TV power-on, switch to home screen / turn off on exit
@@ -94,6 +102,9 @@ The **Data folder** button (bottom-left) opens `%APPDATA%\ConsoleModeSwitcher` i
 > `select_source`; use the HDMI URI (`play_media`) instead.
 
 ### Game Profiles
+<img width="1429" height="938" alt="Screenshot 2026-12-01 200430" src="https://github.com/user-attachments/assets/44be1503-9a85-4bef-ae45-92f10bfb26e5" />
+
+
 Per-game monitor profiles. While Console Mode is active, the app watches Steam's
 `RunningAppID` and, for non-Steam games, process names.
 
@@ -121,6 +132,9 @@ Mode. Create the referenced display profile first (e.g. a `1440p` profile with t
 to 2560×1440).
 
 ### Profiles
+<img width="1251" height="935" alt="Screenshot 2026-12-01 200426" src="https://github.com/user-attachments/assets/5ecd028f-58fc-48d4-aa3a-448932b42c2e" />
+
+
 Display profiles are stored in `%APPDATA%\ConsoleModeSwitcher\profiles` as JSON files and
 capture the full Windows display configuration (topology, positions, resolution, refresh
 rate, rotation, scaling, primary display, active outputs, monitor identity and HDR state
@@ -146,6 +160,9 @@ locked while the app is running, so it cannot be deleted or edited externally; i
 cannot be renamed. Console Mode is blocked until a Console profile is assigned.
 
 ### Log
+<img width="1090" height="890" alt="Screenshot 2026-12-01 200436" src="https://github.com/user-attachments/assets/fba8caa1-f459-4668-acd7-ca1399b86a98" />
+
+
 The rightmost **Log** tab shows a live view of the current log (last 2000 lines, refreshed
 automatically). **Export log** saves the current `app.log` to a file of your choice.
 Green status messages disappear after 3 seconds; errors stay until the next action.
