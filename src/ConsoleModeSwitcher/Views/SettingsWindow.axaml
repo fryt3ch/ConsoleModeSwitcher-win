@@ -230,27 +230,6 @@
                             </Border>
 
                             <Border Classes="card">
-                                <StackPanel Spacing="12">
-                                    <TextBlock Text="{Binding [SectionMonitorProfiles], Source={x:Static loc:Localizer.Instance}}"
-                                               Classes="sectionTitle" />
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{Binding [ConsoleProfileLabel], Source={x:Static loc:Localizer.Instance}}"
-                                                   Classes="fieldLabel"
-                                                   ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                        <ComboBox x:Name="ConsoleProfileCombo" IsEditable="True" HorizontalAlignment="Stretch"
-                                                  ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{Binding [DesktopProfileLabel], Source={x:Static loc:Localizer.Instance}}"
-                                                   Classes="fieldLabel"
-                                                   ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                        <ComboBox x:Name="DesktopProfileCombo" IsEditable="True" HorizontalAlignment="Stretch"
-                                                  ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Classes="card">
                                 <StackPanel Spacing="14">
                                     <TextBlock Text="{Binding [SectionBehavior], Source={x:Static loc:Localizer.Instance}}"
                                                Classes="sectionTitle" />
@@ -281,6 +260,9 @@
                                         <CheckBox x:Name="RequireSteamCheck"
                                                   Content="{Binding [RequireSteamLabel], Source={x:Static loc:Localizer.Instance}}"
                                                   ToolTip.Tip="{Binding [RequireSteamTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <CheckBox x:Name="ApplyDesktopOnStartCheck"
+                                                  Content="{Binding [ApplyDesktopOnStartLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [ApplyDesktopOnStartTooltip], Source={x:Static loc:Localizer.Instance}}" />
                                         <CheckBox x:Name="AutostartCheck"
                                                   Content="{Binding [AutostartLabel], Source={x:Static loc:Localizer.Instance}}"
                                                   ToolTip.Tip="{Binding [AutostartTooltip], Source={x:Static loc:Localizer.Instance}}" />
@@ -321,10 +303,15 @@
                                                                    FontSize="12" TextTrimming="CharacterEllipsis"
                                                                    MaxLines="1" />
                                                     </StackPanel>
-                                                    <Border Grid.Column="1" Classes="badge"
-                                                            IsVisible="{Binding IsUsed}">
-                                                        <TextBlock Text="{Binding [UsedBadge], Source={x:Static loc:Localizer.Instance}}" />
-                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                                Spacing="6" VerticalAlignment="Center">
+                                                        <Border Classes="badge" IsVisible="{Binding IsConsole}">
+                                                            <TextBlock Text="{Binding [ConsoleBadge], Source={x:Static loc:Localizer.Instance}}" />
+                                                        </Border>
+                                                        <Border Classes="badge" IsVisible="{Binding IsUsed}">
+                                                            <TextBlock Text="{Binding [UsedBadge], Source={x:Static loc:Localizer.Instance}}" />
+                                                        </Border>
+                                                    </StackPanel>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -351,6 +338,16 @@
                                             Content="{Binding [ApplyProfile], Source={x:Static loc:Localizer.Instance}}"
                                             Click="ApplyProfile_Click"
                                             ToolTip.Tip="{Binding [ApplyProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <Button x:Name="SetConsoleProfileButton" Margin="0,0,8,8"
+                                            IsVisible="False"
+                                            Content="{Binding [SetConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="SetConsoleProfile_Click"
+                                            ToolTip.Tip="{Binding [SetConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <Button x:Name="ClearConsoleProfileButton" Margin="0,0,8,8"
+                                            IsVisible="False"
+                                            Content="{Binding [ClearConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="ClearConsoleProfile_Click"
+                                            ToolTip.Tip="{Binding [ClearConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
                                     <Button x:Name="RenameProfileButton" Margin="0,0,8,8"
                                             IsVisible="False"
                                             Content="{Binding [RenameProfile], Source={x:Static loc:Localizer.Instance}}"

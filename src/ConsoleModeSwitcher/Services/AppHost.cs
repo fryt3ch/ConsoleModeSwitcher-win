@@ -47,6 +47,29 @@ public sealed class AppHost : IEngineStatusProvider
             SettingsStore.Save(_settings);
         }
 
+        DisplayProfileStore.LockDesktopProfile();
+
+        var willEnterConsole =
+            _settings.MonitoringEnabled &&
+            _settings.AutoSwitch &&
+            DisplayProfileStore.Exists(_settings.ConsoleMode) &&
+            XInput.IsControllerConnected();
+        if (_settings.ApplyDesktopOnStart && !willEnterConsole)
+        {
+            _ = Task.Run(() =>
+            {
+                if (DisplayProfileStore.ApplyDesktopIfNeeded(out var error))
+                {
+                    AppLogger.Info("Applied Desktop profile on startup.");
+                }
+                else if (!string.IsNullOrWhiteSpace(error) &&
+                         !string.Equals(error, "ProfileNotFound", StringComparison.Ordinal))
+                {
+                    AppLogger.Warn($"Failed to apply Desktop profile on startup: {error}");
+                }
+            });
+        }
+
         _engine = new ConsoleModeEngine(_settings, _settings.GameProfiles);
         _engine.StateChanged += OnEngineStateChanged;
 
@@ -288,6 +311,7 @@ public sealed class AppHost : IEngineStatusProvider
             AppLogger.Error("Error while stopping engine", ex);
         }
 
+        DisplayProfileStore.UnlockDesktopProfile();
         _tray?.Dispose();
         _desktop.Shutdown();
     }

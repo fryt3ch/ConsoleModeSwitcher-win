@@ -50,6 +50,8 @@
   <data name="RequireSteamTooltip" xml:space="preserve"><value>Do not enter without Steam; exit when Steam or Big Picture closes.</value></data>
   <data name="AutostartLabel" xml:space="preserve"><value>Start with Windows</value></data>
   <data name="AutostartTooltip" xml:space="preserve"><value>Launch the app when you sign in.</value></data>
+  <data name="ApplyDesktopOnStartLabel" xml:space="preserve"><value>Apply desktop mode on start</value></data>
+  <data name="ApplyDesktopOnStartTooltip" xml:space="preserve"><value>Apply the saved Desktop profile when the app starts, unless Console Mode starts automatically.</value></data>
 
   <data name="TVControlLabel" xml:space="preserve"><value>Control TV via Home Assistant</value></data>
   <data name="TVControlTooltip" xml:space="preserve"><value>Turn the TV on/off and switch HDMI through Home Assistant.</value></data>
@@ -178,6 +180,16 @@
   <data name="SectionRouting" xml:space="preserve"><value>Routing</value></data>
   <data name="SectionAutomation" xml:space="preserve"><value>Automation</value></data>
   <data name="UsedBadge" xml:space="preserve"><value>In use</value></data>
+  <data name="ConsoleBadge" xml:space="preserve"><value>Console</value></data>
+  <data name="DesktopBadge" xml:space="preserve"><value>Desktop</value></data>
+  <data name="SetConsoleProfile" xml:space="preserve"><value>Set as Console mode</value></data>
+  <data name="SetConsoleProfileTooltip" xml:space="preserve"><value>Use the selected profile when entering Console Mode.</value></data>
+  <data name="ClearConsoleProfile" xml:space="preserve"><value>Remove from Console mode</value></data>
+  <data name="ClearConsoleProfileTooltip" xml:space="preserve"><value>Unassign this profile from Console Mode. Console Mode will be blocked until another profile is assigned.</value></data>
+  <data name="ConsoleProfileAssigned" xml:space="preserve"><value>Console mode profile set to '{0}'.</value></data>
+  <data name="ConsoleProfileCleared" xml:space="preserve"><value>Console mode profile removed. Console Mode is blocked until a profile is assigned.</value></data>
+  <data name="ProfileManagedByApp" xml:space="preserve"><value>The Desktop profile is managed automatically and cannot be renamed.</value></data>
+  <data name="ProfileNameReserved" xml:space="preserve"><value>This name is reserved for the system Desktop profile.</value></data>
   <data name="EmptyProfiles" xml:space="preserve"><value>No display profiles yet. Create one below.</value></data>
   <data name="SwitchToLight" xml:space="preserve"><value>Switch to light theme</value></data>
   <data name="SwitchToDark" xml:space="preserve"><value>Switch to dark theme</value></data>

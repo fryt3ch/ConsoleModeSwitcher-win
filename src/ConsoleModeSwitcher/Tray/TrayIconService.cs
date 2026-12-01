@@ -122,6 +122,6 @@ public sealed class TrayIconService : IDisposable
                     ? loc["ModeConsole"]
                     : loc["ModeDesktop"];
 
-        return $"{loc["AppName"]} — {status}";
+        return $"{loc["AppName"]}{Environment.NewLine}{status}";
     }
 }

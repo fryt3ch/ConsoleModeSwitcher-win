@@ -74,13 +74,14 @@ Hover over labels for short explanations — details live in tooltips to keep th
 
 ### General
 - **Interface** — language (System / Russian / English)
-- Console / Desktop display profile (picked from the profiles list)
 - Grace period (seconds) and Win-key hold time
 - Auto switch on controller connect, Require Steam
+- **Apply desktop mode on start** — apply the saved Desktop profile at startup unless
+  Console Mode starts automatically
 - **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, launched with `--hidden`)
 
-Profile lists refresh automatically every second while the tab is open. Console and
-Desktop profiles must exist before saving.
+The console display profile is assigned on the **Profiles** tab (see below). The desktop
+profile is managed by the app automatically and no longer needs to be selected.
 
 The **Data folder** button (bottom-left) opens `%APPDATA%\ConsoleModeSwitcher` in Explorer.
 
@@ -126,15 +127,23 @@ rate, rotation, scaling, primary display, active outputs, monitor identity and H
 when supported).
 
 - **Create from current** — capture the current layout under the entered name.
-- **Rename** / **Delete** — manage profiles. Profiles used by Console/Desktop or a game
-  rule cannot be renamed or deleted until they are reassigned.
+- **Set as Console mode** — use the selected profile when entering Console Mode.
+- **Remove from Console mode** — unassign the profile. Console Mode is then blocked until
+  another profile is assigned.
+- **Rename** / **Delete** — manage profiles. Profiles used by Console or a game rule
+  cannot be deleted until they are reassigned.
 - **Apply** — apply the selected profile immediately.
 - Hover over a profile to see its parameters (monitors, resolution, refresh rate,
   position, primary display, pixel format, pixel clock, EDID and HDR state).
+- Profiles are marked with **Console** and **In use** badges so you can see their roles
+  at a glance.
 
-On first launch, if no profiles exist, the app creates a **Desktop** profile from the
-current displays. A Console profile is not created automatically — create it yourself
-and assign it in General. Console Mode is blocked until that profile exists.
+The app keeps the desktop profile up to date automatically: right before entering
+Console Mode it captures the current display configuration and saves it to
+`profiles/Desktop.json` (only when the file is missing or the layout has changed). This
+system Desktop profile is hidden from the profile list, created on first launch and
+locked while the app is running, so it cannot be deleted or edited externally; it also
+cannot be renamed. Console Mode is blocked until a Console profile is assigned.
 
 ### Log
 The rightmost **Log** tab shows a live view of the current log (last 2000 lines, refreshed
@@ -147,13 +156,17 @@ Green status messages disappear after 3 seconds; errors stay until the next acti
 |------|---------|
 | `%APPDATA%\ConsoleModeSwitcher\config.json` | Application settings and per-game rules |
 | `%APPDATA%\ConsoleModeSwitcher\profiles\*.json` | Display profiles |
+| `%APPDATA%\ConsoleModeSwitcher\profiles\Desktop.json` | Automatically maintained desktop profile |
 | `%APPDATA%\ConsoleModeSwitcher\logs\app.log` | Log file |
 
 ## Creating display profiles
 
-1. Configure Windows display settings for the desired layout.
+1. Configure Windows display settings for the desired console layout.
 2. Open **Settings → Profiles**, enter a name and press **Create from current**.
-3. Assign the profile to Console or Desktop mode in **General** and press **Save**.
+3. Select the profile and press **Set as Console mode**.
+
+The desktop layout is captured automatically before each switch to Console Mode, so it
+does not need to be created or assigned manually.
 
 HDR is applied after the display layout, best-effort, when the monitor and OS support it
 (Windows 11 uses the modern CCD HDR API, Windows 10 falls back to advanced color).

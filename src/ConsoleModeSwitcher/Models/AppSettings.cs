@@ -4,7 +4,7 @@ public sealed class AppSettings
 {
     public string Language { get; set; } = "system";
     public string Theme { get; set; } = "system";
-    public string ConsoleMode { get; set; } = "TV";
+    public string ConsoleMode { get; set; } = string.Empty;
     public string DesktopMode { get; set; } = "Desktop";
 
     public Dictionary<string, string> GameProfiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -14,6 +14,7 @@ public sealed class AppSettings
 
     public bool AutoSwitch { get; set; }
     public bool RequireSteam { get; set; }
+    public bool ApplyDesktopOnStart { get; set; }
 
     public bool TVControl { get; set; }
     public string HAServer { get; set; } = "http://homeassistant.local:8123";

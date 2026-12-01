@@ -13,4 +13,5 @@ public sealed class ProfileListItem
     public string Name { get; }
     public string Summary { get; }
     public bool IsUsed { get; set; }
+    public bool IsConsole { get; set; }
 }

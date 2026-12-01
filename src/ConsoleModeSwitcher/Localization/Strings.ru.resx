@@ -50,6 +50,8 @@
   <data name="RequireSteamTooltip" xml:space="preserve"><value>Не входить без Steam и выходить при закрытии Steam или Big Picture.</value></data>
   <data name="AutostartLabel" xml:space="preserve"><value>Автозапуск</value></data>
   <data name="AutostartTooltip" xml:space="preserve"><value>Запускать приложение при входе в систему.</value></data>
+  <data name="ApplyDesktopOnStartLabel" xml:space="preserve"><value>Применять профиль рабочего стола при запуске</value></data>
+  <data name="ApplyDesktopOnStartTooltip" xml:space="preserve"><value>Применять сохранённый профиль Desktop при старте приложения, если режим консоли не запускается автоматически.</value></data>
 
   <data name="TVControlLabel" xml:space="preserve"><value>Управлять ТВ через Home Assistant</value></data>
   <data name="TVControlTooltip" xml:space="preserve"><value>Включать/выключать ТВ и переключать HDMI через Home Assistant.</value></data>
@@ -178,6 +180,16 @@
   <data name="SectionRouting" xml:space="preserve"><value>Маршрутизация</value></data>
   <data name="SectionAutomation" xml:space="preserve"><value>Автоматизация</value></data>
   <data name="UsedBadge" xml:space="preserve"><value>Используется</value></data>
+  <data name="ConsoleBadge" xml:space="preserve"><value>Консоль</value></data>
+  <data name="DesktopBadge" xml:space="preserve"><value>Раб. стол</value></data>
+  <data name="SetConsoleProfile" xml:space="preserve"><value>Сделать профилем Console</value></data>
+  <data name="SetConsoleProfileTooltip" xml:space="preserve"><value>Использовать выбранный профиль при входе в режим консоли.</value></data>
+  <data name="ClearConsoleProfile" xml:space="preserve"><value>Убрать из режима Console</value></data>
+  <data name="ClearConsoleProfileTooltip" xml:space="preserve"><value>Снять профиль с режима консоли. Вход в режим консоли будет заблокирован, пока не назначен другой профиль.</value></data>
+  <data name="ConsoleProfileAssigned" xml:space="preserve"><value>Профиль режима консоли: «{0}».</value></data>
+  <data name="ConsoleProfileCleared" xml:space="preserve"><value>Профиль режима консоли снят. Вход в режим консоли заблокирован до назначения профиля.</value></data>
+  <data name="ProfileManagedByApp" xml:space="preserve"><value>Профиль рабочего стола управляется автоматически и не может быть переименован.</value></data>
+  <data name="ProfileNameReserved" xml:space="preserve"><value>Это имя зарезервировано для системного профиля Desktop.</value></data>
   <data name="EmptyProfiles" xml:space="preserve"><value>Профилей пока нет. Создайте ниже.</value></data>
   <data name="SwitchToLight" xml:space="preserve"><value>Переключить на светлую тему</value></data>
   <data name="SwitchToDark" xml:space="preserve"><value>Переключить на тёмную тему</value></data>

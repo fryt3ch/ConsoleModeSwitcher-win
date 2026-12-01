@@ -92,6 +92,7 @@ public sealed partial class SettingsWindow : Window
 
         AutoSwitchCheck.Click += (_, _) => QueueAutoSave();
         RequireSteamCheck.Click += (_, _) => QueueAutoSave();
+        ApplyDesktopOnStartCheck.Click += (_, _) => QueueAutoSave();
         AutostartCheck.Click += (_, _) => QueueAutoSave();
         TVAutoHomeCheck.Click += (_, _) => QueueAutoSave();
         TVAutoOffCheck.Click += (_, _) => QueueAutoSave();
@@ -99,11 +100,6 @@ public sealed partial class SettingsWindow : Window
         GracePeriodBox.ValueChanged += (_, _) => QueueAutoSave();
         WinHoldBox.ValueChanged += (_, _) => QueueAutoSave();
         TVStartupBox.ValueChanged += (_, _) => QueueAutoSave();
-
-        ConsoleProfileCombo.SelectionChanged += (_, _) => QueueAutoSave();
-        DesktopProfileCombo.SelectionChanged += (_, _) => QueueAutoSave();
-        ConsoleProfileCombo.LostFocus += (_, _) => QueueAutoSave();
-        DesktopProfileCombo.LostFocus += (_, _) => QueueAutoSave();
 
         HAServerBox.LostFocus += (_, _) => QueueAutoSave();
         HATokenBox.LostFocus += (_, _) => QueueAutoSave();
@@ -256,8 +252,6 @@ public sealed partial class SettingsWindow : Window
     {
         var profiles = DisplayProfileStore.ListProfileNames();
 
-        PopulateProfileCombo(ConsoleProfileCombo, profiles, _working.ConsoleMode);
-        PopulateProfileCombo(DesktopProfileCombo, profiles, _working.DesktopMode);
         RuleProfileCombo.ItemsSource = new List<string>(profiles);
 
         GracePeriodBox.Value = _working.GracePeriodSeconds;
@@ -265,6 +259,7 @@ public sealed partial class SettingsWindow : Window
 
         AutoSwitchCheck.IsChecked = _working.AutoSwitch;
         RequireSteamCheck.IsChecked = _working.RequireSteam;
+        ApplyDesktopOnStartCheck.IsChecked = _working.ApplyDesktopOnStart;
         AutostartCheck.IsChecked = AutostartService.IsEnabled();
 
         TVControlCheck.IsChecked = _working.TVControl;
@@ -288,24 +283,6 @@ public sealed partial class SettingsWindow : Window
 
         UpdateTvEnabled();
         RebuildRulesList();
-    }
-
-    private static void PopulateProfileCombo(ComboBox combo, IReadOnlyList<string> profiles, string value)
-    {
-        combo.ItemsSource = new List<string>(profiles);
-
-        var displayName = DisplayProfileStore.GetDisplayName(value) ?? value;
-        var match = profiles.FirstOrDefault(profile =>
-            string.Equals(profile, displayName, StringComparison.OrdinalIgnoreCase));
-
-        if (match is not null)
-        {
-            combo.SelectedItem = match;
-        }
-        else
-        {
-            combo.Text = displayName;
-        }
     }
 
     private static void UpdateProfileCombo(
@@ -416,12 +393,7 @@ public sealed partial class SettingsWindow : Window
         {
             var profiles = DisplayProfileStore.ListProfileNames();
 
-            UpdateProfileCombo(ConsoleProfileCombo, profiles, _working.ConsoleMode);
-            UpdateProfileCombo(DesktopProfileCombo, profiles, _working.DesktopMode);
             UpdateProfileCombo(RuleProfileCombo, profiles);
-
-            UpdateComboProfileTooltip(ConsoleProfileCombo, _working.ConsoleMode);
-            UpdateComboProfileTooltip(DesktopProfileCombo, _working.DesktopMode);
             UpdateComboProfileTooltip(RuleProfileCombo, string.Empty);
         }
         catch (Exception ex)
@@ -449,18 +421,22 @@ public sealed partial class SettingsWindow : Window
             var items = DisplayProfileStore.GetProfileItems();
             ProfilesEmptyText.IsVisible = items.Count == 0;
 
+            var consoleId = DisplayProfileStore.ResolveId(_working.ConsoleMode) ??
+                            (string.IsNullOrWhiteSpace(_working.ConsoleMode) ? null : _working.ConsoleMode.Trim());
+            var usedByGames = GetGameUsedProfiles();
+
+            foreach (var item in items)
+            {
+                item.IsConsole = string.Equals(item.Id, consoleId, StringComparison.OrdinalIgnoreCase);
+                item.IsUsed = usedByGames.Contains(item.Id);
+            }
+
             if (SameProfileItems(_profileItems, items))
             {
                 return;
             }
 
             var selectedId = (ProfilesList.SelectedItem as ProfileListItem)?.Id;
-
-            var used = GetUsedProfiles();
-            foreach (var item in items)
-            {
-                item.IsUsed = used.Contains(item.Id);
-            }
 
             _suppressProfileSelection = true;
             ProfilesList.ItemsSource = items;
@@ -499,7 +475,9 @@ public sealed partial class SettingsWindow : Window
         {
             if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(left[i].Name, right[i].Name, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(left[i].Summary, right[i].Summary, StringComparison.Ordinal))
+                !string.Equals(left[i].Summary, right[i].Summary, StringComparison.Ordinal) ||
+                left[i].IsUsed != right[i].IsUsed ||
+                left[i].IsConsole != right[i].IsConsole)
             {
                 return false;
             }
@@ -536,15 +514,21 @@ public sealed partial class SettingsWindow : Window
     private void UpdateProfileActions()
     {
         if (ApplyProfileButton is null ||
+            SetConsoleProfileButton is null ||
+            ClearConsoleProfileButton is null ||
             RenameProfileButton is null ||
             DeleteProfileButton is null)
         {
             return;
         }
 
-        var hasSelection = ProfilesList.SelectedItem is ProfileListItem;
+        var selected = ProfilesList.SelectedItem as ProfileListItem;
+        var hasSelection = selected is not null;
+        var isConsole = selected?.IsConsole == true;
 
         ApplyProfileButton.IsVisible = hasSelection;
+        SetConsoleProfileButton.IsVisible = hasSelection && !isConsole;
+        ClearConsoleProfileButton.IsVisible = hasSelection && isConsole;
         RenameProfileButton.IsVisible = hasSelection;
         DeleteProfileButton.IsVisible = hasSelection;
     }
@@ -629,29 +613,134 @@ public sealed partial class SettingsWindow : Window
             isError: !success);
     }
 
+    private async void SetConsoleProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        {
+            SetStatus(Localizer.Get("SelectProfile"), isError: true);
+            return;
+        }
+
+        ClearStatus();
+        await _saveGate.WaitAsync();
+
+        var previous = _working.ConsoleMode;
+
+        try
+        {
+            _working.ConsoleMode = selected.Id;
+            _working.DesktopMode = DisplayProfileStore.DesktopProfileId;
+
+            if (await PersistAsync())
+            {
+                RefreshProfileList();
+
+                if (!_isClosed)
+                {
+                    SetStatus(Localizer.Format("ConsoleProfileAssigned", selected.Name), isError: false);
+                }
+            }
+            else
+            {
+                _working.ConsoleMode = previous;
+            }
+        }
+        catch (Exception ex)
+        {
+            _working.ConsoleMode = previous;
+            AppLogger.Error("Failed to assign Console profile", ex);
+
+            if (!_isClosed)
+            {
+                SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            }
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    private async void ClearConsoleProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        ClearStatus();
+        await _saveGate.WaitAsync();
+
+        var previous = _working.ConsoleMode;
+
+        try
+        {
+            _working.ConsoleMode = string.Empty;
+
+            if (await PersistAsync())
+            {
+                RefreshProfileList();
+
+                if (!_isClosed)
+                {
+                    SetStatus(Localizer.Get("ConsoleProfileCleared"), isError: false);
+                }
+            }
+            else
+            {
+                _working.ConsoleMode = previous;
+            }
+        }
+        catch (Exception ex)
+        {
+            _working.ConsoleMode = previous;
+            AppLogger.Error("Failed to clear Console profile", ex);
+
+            if (!_isClosed)
+            {
+                SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            }
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
     private HashSet<string> GetUsedProfiles()
+    {
+        var used = GetGameUsedProfiles();
+        AddProfileReference(used, _working.ConsoleMode);
+        AddProfileReference(used, _working.DesktopMode);
+        AddProfileReference(used, DisplayProfileStore.DesktopProfileId);
+        return used;
+    }
+
+    private HashSet<string> GetGameUsedProfiles()
     {
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        void Add(string? profile)
-        {
-            if (string.IsNullOrWhiteSpace(profile))
-            {
-                return;
-            }
-
-            used.Add(DisplayProfileStore.ResolveId(profile) ?? profile.Trim());
-        }
-
-        Add(GetComboText(ConsoleProfileCombo, _working.ConsoleMode));
-        Add(GetComboText(DesktopProfileCombo, _working.DesktopMode));
-
         foreach (var profile in _allRules.Values)
         {
-            Add(profile);
+            AddProfileReference(used, profile);
         }
 
         return used;
+    }
+
+    private static void AddProfileReference(HashSet<string> used, string? profile)
+    {
+        if (string.IsNullOrWhiteSpace(profile))
+        {
+            return;
+        }
+
+        used.Add(DisplayProfileStore.ResolveId(profile) ?? profile.Trim());
     }
 
     private bool IsProfileInUse(string id)
@@ -1327,20 +1416,7 @@ public sealed partial class SettingsWindow : Window
                 return;
             }
 
-            if (!TryBuildSettings(out var settings, out var error))
-            {
-                if (!_isClosed)
-                {
-                    SetStatus(error, isError: true);
-                }
-
-                return;
-            }
-
-            await _onSave(settings, AutostartCheck.IsChecked == true);
-            _working = settings;
-
-            if (!_isClosed)
+            if (await PersistAsync() && !_isClosed)
             {
                 ClearStatus();
             }
@@ -1360,43 +1436,38 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    private async Task<bool> PersistAsync()
+    {
+        if (!TryBuildSettings(out var settings, out var error))
+        {
+            if (!_isClosed)
+            {
+                SetStatus(error, isError: true);
+            }
+
+            return false;
+        }
+
+        await _onSave(settings, AutostartCheck.IsChecked == true);
+        _working = settings;
+        return true;
+    }
+
     private bool TryBuildSettings(out AppSettings settings, out string error)
     {
         settings = _working.Clone();
         settings.GameProfiles = new Dictionary<string, string>(_allRules, StringComparer.OrdinalIgnoreCase);
         settings.Language = _working.Language;
 
-        var consoleText = GetComboText(ConsoleProfileCombo, _working.ConsoleMode);
-        var desktopText = GetComboText(DesktopProfileCombo, _working.DesktopMode);
-
-        if (string.IsNullOrWhiteSpace(consoleText) ||
-            string.IsNullOrWhiteSpace(desktopText))
-        {
-            error = Localizer.Get("ValidationProfilesRequired");
-            return false;
-        }
-
-        var consoleId = DisplayProfileStore.ResolveId(consoleText);
-        if (consoleId is null)
-        {
-            error = Localizer.Format("ProfileNotFound", consoleText);
-            return false;
-        }
-
-        var desktopId = DisplayProfileStore.ResolveId(desktopText);
-        if (desktopId is null)
-        {
-            error = Localizer.Format("ProfileNotFound", desktopText);
-            return false;
-        }
-
-        settings.ConsoleMode = consoleId;
-        settings.DesktopMode = desktopId;
+        var consoleReference = _working.ConsoleMode?.Trim() ?? string.Empty;
+        settings.ConsoleMode = DisplayProfileStore.ResolveId(consoleReference) ?? consoleReference;
+        settings.DesktopMode = DisplayProfileStore.DesktopProfileId;
 
         settings.GracePeriodSeconds = ToInt(GracePeriodBox.Value, _working.GracePeriodSeconds);
         settings.WinHoldSeconds = ToInt(WinHoldBox.Value, _working.WinHoldSeconds);
         settings.AutoSwitch = AutoSwitchCheck.IsChecked == true;
         settings.RequireSteam = RequireSteamCheck.IsChecked == true;
+        settings.ApplyDesktopOnStart = ApplyDesktopOnStartCheck.IsChecked == true;
 
         settings.TVControl = TVControlCheck.IsChecked == true;
         settings.HAServer = HAServerBox.Text?.Trim() ?? string.Empty;

@@ -55,10 +55,7 @@ public static class SettingsStore
         settings.Language = Localizer.Normalize(settings.Language);
         settings.Theme = ThemeService.Normalize(settings.Theme);
 
-        if (string.IsNullOrWhiteSpace(settings.ConsoleMode))
-        {
-            settings.ConsoleMode = "TV";
-        }
+        settings.ConsoleMode = settings.ConsoleMode?.Trim() ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(settings.DesktopMode))
         {

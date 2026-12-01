@@ -39,6 +39,8 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
     private DateTime? _winHoldStart;
     private DateTime _lastConsoleAttempt = DateTime.MinValue;
     private int _winLastShown = -1;
+    private DisplayProfileFile? _desktopProfileSnapshot;
+    private bool _consoleProfileMissingWarned;
 
     private EngineState _state;
     private bool _disposed;
@@ -133,6 +135,8 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         _disconnectStart = null;
         _winHoldStart = null;
         _winLastShown = -1;
+        _desktopProfileSnapshot = null;
+        _consoleProfileMissingWarned = false;
         BuildRuleIndex(rules);
 
         Start();
@@ -145,6 +149,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         {
             _settings = settings;
             _monitoringEnabled = settings.MonitoringEnabled;
+            _consoleProfileMissingWarned = false;
             BuildRuleIndex(rules);
         }
         finally
@@ -186,6 +191,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             _winLastShown = -1;
             _announcedController = false;
             _manualOverride = false;
+            _consoleProfileMissingWarned = false;
 
             if (!enabled && _mode == EngineMode.Console)
             {
@@ -430,6 +436,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         else
         {
             _announcedController = false;
+            _consoleProfileMissingWarned = false;
 
             if (_mode == EngineMode.Console)
             {
@@ -566,6 +573,19 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         _activeGameProfileName = null;
         _activeGameKey = null;
 
+        if (string.IsNullOrWhiteSpace(_settings.ConsoleMode))
+        {
+            if (!_consoleProfileMissingWarned)
+            {
+                _consoleProfileMissingWarned = true;
+                AppLogger.Warn("Console Mode is blocked: no console profile is assigned. Select one on the Profiles tab.");
+            }
+
+            return false;
+        }
+
+        _consoleProfileMissingWarned = false;
+
         if (!DisplayProfileStore.Exists(_settings.ConsoleMode))
         {
             AppLogger.Warn($"Console mode profile not found: {ProfileDisplayName(_settings.ConsoleMode)}. Create it on the Profiles tab.");
@@ -575,6 +595,18 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         if (_settings.RequireSteam && !RuntimeChecks.IsSteamRunning())
         {
             AppLogger.Warn("Steam is not running - Console Mode blocked (RequireSteam).");
+            return false;
+        }
+
+        var desktopRefreshed = DisplayProfileStore.RefreshDesktopProfile(_settings, out var desktopSnapshot);
+        if (desktopSnapshot is not null)
+        {
+            _desktopProfileSnapshot = desktopSnapshot;
+        }
+
+        if (!desktopRefreshed && !DisplayProfileStore.Exists(DisplayProfileStore.DesktopProfileId))
+        {
+            AppLogger.Warn("Console Mode is blocked: the current desktop layout could not be saved and no Desktop profile exists.");
             return false;
         }
 
@@ -669,7 +701,22 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
 
         var desktopProfileName = ProfileDisplayName(_settings.DesktopMode);
         AppLogger.Info($"Applying profile: {desktopProfileName}");
-        if (!DisplayProfileStore.TryApply(_settings.DesktopMode, out var desktopProfileError))
+        var desktopApplied = DisplayProfileStore.TryApply(_settings.DesktopMode, out var desktopProfileError);
+
+        if (!desktopApplied && _desktopProfileSnapshot is not null)
+        {
+            AppLogger.Warn($"Desktop profile '{desktopProfileName}' is unavailable ({desktopProfileError}) - restoring from the last captured layout.");
+            if (DisplayProfileStore.TryRestoreDesktopProfile(_desktopProfileSnapshot, out var restoreError))
+            {
+                desktopApplied = true;
+            }
+            else
+            {
+                desktopProfileError = restoreError;
+            }
+        }
+
+        if (!desktopApplied)
         {
             AppLogger.Warn($"Failed to apply desktop profile '{desktopProfileName}': {desktopProfileError}");
         }

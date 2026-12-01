@@ -17,7 +17,12 @@ public static class DisplayProfileStore
     private static Dictionary<string, DateTime>? _entryStamps;
     private static string? _summaryLanguage;
 
+    private static readonly object DesktopWriteGate = new();
+    private static FileStream? _desktopLock;
+
     private sealed record ProfileEntry(string Id, string Name, string Path);
+
+    public const string DesktopProfileId = "Desktop";
 
     public static void EnsureDirectory() => Directory.CreateDirectory(AppPaths.ProfilesDir);
 
@@ -25,45 +30,292 @@ public static class DisplayProfileStore
     {
         EnsureDirectory();
         var changed = false;
+        var desktopPath = GetPath(DesktopProfileId);
 
-        if (GetEntries().Count == 0)
+        if (!File.Exists(desktopPath))
         {
-            if (TryCreateFromCurrent("Desktop", out _, out var createError))
+            if (!TryMigrateLegacyDesktop(settings))
             {
-                AppLogger.Info("Created default 'Desktop' display profile.");
+                if (DisplayProfileService.TryCapture(out var profile, out var error) && profile is not null)
+                {
+                    profile.Name = "Desktop";
+                    profile.CreatedUtc = DateTime.UtcNow;
+                    WriteDesktopProfile(profile);
+                    AppLogger.Info("Created default 'Desktop' display profile.");
+                }
+                else
+                {
+                    AppLogger.Warn($"Failed to create default 'Desktop' display profile: {error}");
+                }
             }
-            else
-            {
-                AppLogger.Warn($"Failed to create default 'Desktop' display profile: {createError}");
-            }
-        }
 
-        ProfileEntry? desktop = null;
-        if (TryResolve(settings.DesktopMode, out var resolved))
-        {
-            desktop = resolved;
-        }
-
-        if (desktop is null)
-        {
-            desktop = GetEntries().FirstOrDefault(entry =>
-                string.Equals(entry.Name, "Desktop", StringComparison.OrdinalIgnoreCase));
-
-            if (desktop is null && TryCreateFromCurrent("Desktop", out var createdId, out _))
-            {
-                desktop = ResolveEntry(createdId);
-            }
-        }
-
-        if (desktop is not null &&
-            !string.Equals(settings.DesktopMode, desktop.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            settings.DesktopMode = desktop.Id;
             changed = true;
-            AppLogger.Info($"Desktop profile was missing or referenced by name; DesktopMode set to '{desktop.Name}'.");
+        }
+
+        if (!string.Equals(settings.DesktopMode, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.DesktopMode = DesktopProfileId;
+            changed = true;
         }
 
         return changed;
+    }
+
+    public static bool RefreshDesktopProfile(AppSettings settings, out DisplayProfileFile? profile)
+    {
+        profile = null;
+        EnsureDirectory();
+
+        var path = GetPath(DesktopProfileId);
+
+        if (!DisplayProfileService.TryCapture(out var current, out var error) || current is null)
+        {
+            AppLogger.Warn($"Failed to capture current display configuration for Desktop profile: {error}");
+
+            if (File.Exists(path) && TryReadFile(path, out var saved, out _) && saved is not null)
+            {
+                profile = saved;
+            }
+
+            return false;
+        }
+
+        if (File.Exists(path) && TryReadFile(path, out var existing, out _) && existing is not null)
+        {
+            if (AreEquivalent(existing, current))
+            {
+                AppLogger.Info("Desktop profile is already up to date.");
+                EnsureDesktopReference(settings);
+                profile = current;
+                return true;
+            }
+
+            current.Name = string.IsNullOrWhiteSpace(existing.Name) ? "Desktop" : existing.Name;
+        }
+        else
+        {
+            current.Name = "Desktop";
+        }
+
+        current.CreatedUtc = DateTime.UtcNow;
+        WriteDesktopProfile(current);
+        EnsureDesktopReference(settings);
+        profile = current;
+        AppLogger.Info("Updated Desktop profile from the current display configuration.");
+        return true;
+    }
+
+    public static bool TryRestoreDesktopProfile(DisplayProfileFile profile, out string? error)
+    {
+        error = null;
+
+        try
+        {
+            WriteDesktopProfile(profile);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to restore Desktop profile file", ex);
+            error = "ProfileSaveFailed";
+            return false;
+        }
+
+        return TryApply(DesktopProfileId, out error);
+    }
+
+    public static bool ApplyDesktopIfNeeded(out string? error)
+    {
+        error = null;
+
+        if (!Exists(DesktopProfileId))
+        {
+            error = "ProfileNotFound";
+            return false;
+        }
+
+        if (DisplayProfileService.TryCapture(out var current, out _) &&
+            current is not null &&
+            TryReadFile(GetPath(DesktopProfileId), out var saved, out _) &&
+            saved is not null &&
+            AreEquivalent(saved, current))
+        {
+            AppLogger.Info("Current display layout already matches the Desktop profile.");
+            return true;
+        }
+
+        return TryApply(DesktopProfileId, out error);
+    }
+
+    public static void LockDesktopProfile()
+    {
+        lock (DesktopWriteGate)
+        {
+            if (_desktopLock is not null)
+            {
+                return;
+            }
+
+            var path = GetPath(DesktopProfileId);
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            try
+            {
+                _desktopLock = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                AppLogger.Info("Desktop profile is locked.");
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Warn($"Failed to lock Desktop profile: {ex.Message}");
+            }
+        }
+    }
+
+    public static void UnlockDesktopProfile()
+    {
+        lock (DesktopWriteGate)
+        {
+            _desktopLock?.Dispose();
+            _desktopLock = null;
+        }
+    }
+
+    private static bool TryMigrateLegacyDesktop(AppSettings settings)
+    {
+        var legacy = GetEntries().FirstOrDefault(entry =>
+            !string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(entry.Name, "Desktop", StringComparison.OrdinalIgnoreCase));
+
+        if (legacy is null)
+        {
+            return false;
+        }
+
+        if (!TryReadFile(legacy.Path, out var profile, out _) || profile is null)
+        {
+            return false;
+        }
+
+        profile.Name = "Desktop";
+        profile.CreatedUtc = DateTime.UtcNow;
+        WriteDesktopProfile(profile);
+
+        RemapProfileReferences(settings, legacy.Id, DesktopProfileId);
+
+        try
+        {
+            File.Delete(legacy.Path);
+            InvalidateSummaryCache();
+            AppLogger.Info($"Migrated legacy 'Desktop' profile to '{DesktopProfileId}.json'.");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn($"Failed to remove legacy 'Desktop' profile '{legacy.Path}': {ex.Message}");
+        }
+
+        return true;
+    }
+
+    private static void RemapProfileReferences(AppSettings settings, string oldId, string newId)
+    {
+        if (string.Equals(settings.DesktopMode, oldId, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.DesktopMode = newId;
+        }
+
+        if (string.Equals(settings.ConsoleMode, oldId, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.ConsoleMode = newId;
+        }
+
+        if (settings.GameProfiles is null)
+        {
+            return;
+        }
+
+        foreach (var key in settings.GameProfiles.Keys.ToList())
+        {
+            if (string.Equals(settings.GameProfiles[key], oldId, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.GameProfiles[key] = newId;
+            }
+        }
+    }
+
+    private static void EnsureDesktopReference(AppSettings settings)
+    {
+        if (!string.Equals(settings.DesktopMode, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.DesktopMode = DesktopProfileId;
+        }
+    }
+
+    private static bool AreEquivalent(DisplayProfileFile left, DisplayProfileFile right)
+    {
+        return string.Equals(
+            SerializeComparable(left),
+            SerializeComparable(right),
+            StringComparison.Ordinal);
+    }
+
+    private static string SerializeComparable(DisplayProfileFile profile)
+    {
+        var copy = new DisplayProfileFile
+        {
+            Version = profile.Version,
+            Name = string.Empty,
+            CreatedUtc = default,
+            Paths = profile.Paths,
+            Modes = profile.Modes,
+        };
+
+        return JsonSerializer.Serialize(copy, AppJsonContext.Default.DisplayProfileFile);
+    }
+
+    private static void WriteDesktopProfile(DisplayProfileFile profile)
+    {
+        lock (DesktopWriteGate)
+        {
+            var hadLock = _desktopLock is not null;
+
+            if (hadLock)
+            {
+                _desktopLock!.Dispose();
+                _desktopLock = null;
+            }
+
+            try
+            {
+                WriteProfileFile(GetPath(DesktopProfileId), profile);
+                InvalidateSummaryCache();
+            }
+            finally
+            {
+                if (hadLock)
+                {
+                    ReacquireDesktopLock();
+                }
+            }
+        }
+    }
+
+    private static void ReacquireDesktopLock()
+    {
+        try
+        {
+            _desktopLock = new FileStream(
+                GetPath(DesktopProfileId),
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read);
+        }
+        catch (Exception ex)
+        {
+            _desktopLock = null;
+            AppLogger.Warn($"Failed to re-lock Desktop profile: {ex.Message}");
+        }
     }
 
     public static bool NormalizeSettingsReferences(AppSettings settings)
@@ -72,7 +324,13 @@ public static class DisplayProfileStore
 
         var consoleId = ResolveId(settings.ConsoleMode);
         if (consoleId is not null &&
-            !string.Equals(settings.ConsoleMode, consoleId, StringComparison.OrdinalIgnoreCase))
+            string.Equals(consoleId, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            settings.ConsoleMode = string.Empty;
+            changed = true;
+        }
+        else if (consoleId is not null &&
+                 !string.Equals(settings.ConsoleMode, consoleId, StringComparison.OrdinalIgnoreCase))
         {
             settings.ConsoleMode = consoleId;
             changed = true;
@@ -106,6 +364,7 @@ public static class DisplayProfileStore
     public static IReadOnlyList<string> ListProfileNames()
     {
         return GetEntries()
+            .Where(entry => !string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
             .Select(entry => entry.Name)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -138,6 +397,12 @@ public static class DisplayProfileStore
 
         if (!TryNormalizeName(rawName, out var name, out errorKey))
         {
+            return false;
+        }
+
+        if (string.Equals(name, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            errorKey = "ProfileNameReserved";
             return false;
         }
 
@@ -223,6 +488,12 @@ public static class DisplayProfileStore
             return false;
         }
 
+        if (string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            errorKey = "ProfileManagedByApp";
+            return false;
+        }
+
         if (NameExists(newName, entry.Id))
         {
             errorKey = "ProfileExists";
@@ -281,7 +552,9 @@ public static class DisplayProfileStore
 
         var items = new List<ProfileListItem>();
 
-        foreach (var entry in GetEntries().OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var entry in GetEntries()
+                     .Where(entry => !string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+                     .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase))
         {
             items.Add(new ProfileListItem(entry.Id, entry.Name, GetCachedSummary(entry.Path)));
         }
@@ -458,9 +731,6 @@ public static class DisplayProfileStore
 
         return false;
     }
-
-    private static ProfileEntry? ResolveEntry(string? reference) =>
-        TryResolve(reference, out var entry) ? entry : null;
 
     private static bool NameExists(string name, string? excludeId)
     {
