@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="AppName" xml:space="preserve"><value>Console Mode Switcher</value></data>
+  <data name="WindowTitle" xml:space="preserve"><value>Console Mode Switcher — Settings</value></data>
+
+  <data name="TabGeneral" xml:space="preserve"><value>General</value></data>
+  <data name="TabTv" xml:space="preserve"><value>TV Control</value></data>
+  <data name="TabGames" xml:space="preserve"><value>Game Profiles</value></data>
+
+  <data name="SectionInterface" xml:space="preserve"><value>Interface</value></data>
+  <data name="LanguageLabel" xml:space="preserve"><value>Language</value></data>
+  <data name="LanguageTooltip" xml:space="preserve"><value>System follows the Windows display language.</value></data>
+  <data name="LangSystem" xml:space="preserve"><value>System</value></data>
+  <data name="LangRussian" xml:space="preserve"><value>Russian</value></data>
+  <data name="LangEnglish" xml:space="preserve"><value>English</value></data>
+
+  <data name="SectionMonitorProfiles" xml:space="preserve"><value>Monitor profiles</value></data>
+  <data name="ConsoleProfileLabel" xml:space="preserve"><value>Console mode profile</value></data>
+  <data name="DesktopProfileLabel" xml:space="preserve"><value>Desktop mode profile</value></data>
+  <data name="ProfileTooltip" xml:space="preserve"><value>Name of the display profile.</value></data>
+  <data name="ProfilesDirLabel" xml:space="preserve"><value>Profiles folder</value></data>
+  <data name="ProfilesDirTooltip" xml:space="preserve"><value>Folder containing MonitorSwitcher .xml profiles.</value></data>
+  <data name="ToolLabel" xml:space="preserve"><value>MonitorSwitcher.exe</value></data>
+  <data name="ToolTooltip" xml:space="preserve"><value>Path to MonitorSwitcher.exe used to load profiles.</value></data>
+  <data name="Browse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="BrowseProfilesTitle" xml:space="preserve"><value>Select profiles folder</value></data>
+  <data name="BrowseToolTitle" xml:space="preserve"><value>Select MonitorSwitcher.exe</value></data>
+
+  <data name="SectionBehavior" xml:space="preserve"><value>Behavior</value></data>
+  <data name="GraceLabel" xml:space="preserve"><value>Pause (sec)</value></data>
+  <data name="GraceTooltip" xml:space="preserve"><value>Delay after controller disconnect before switching to Desktop Mode.</value></data>
+  <data name="WinHoldLabel" xml:space="preserve"><value>Win hold (sec)</value></data>
+  <data name="WinHoldTooltip" xml:space="preserve"><value>Hold the Win key this long to exit Console Mode.</value></data>
+  <data name="AutoSwitchLabel" xml:space="preserve"><value>Auto switch</value></data>
+  <data name="AutoSwitchTooltip" xml:space="preserve"><value>Enter Console Mode immediately when a controller connects, without waiting for the Guide button.</value></data>
+  <data name="RequireSteamLabel" xml:space="preserve"><value>Require Steam</value></data>
+  <data name="RequireSteamTooltip" xml:space="preserve"><value>Do not enter without Steam; exit when Steam or Big Picture closes.</value></data>
+  <data name="AutostartLabel" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="AutostartTooltip" xml:space="preserve"><value>Launch the app when you sign in.</value></data>
+  <data name="ApplyDesktopOnStartLabel" xml:space="preserve"><value>Apply desktop mode on start</value></data>
+  <data name="ApplyDesktopOnStartTooltip" xml:space="preserve"><value>Apply the saved Desktop profile when the app starts, unless Console Mode starts automatically.</value></data>
+
+  <data name="TVControlLabel" xml:space="preserve"><value>Control TV via Home Assistant</value></data>
+  <data name="TVControlTooltip" xml:space="preserve"><value>Turn the TV on/off and switch HDMI through Home Assistant.</value></data>
+  <data name="HaServerLabel" xml:space="preserve"><value>Server</value></data>
+  <data name="HaServerTooltip" xml:space="preserve"><value>Home Assistant base URL.</value></data>
+  <data name="HaTokenLabel" xml:space="preserve"><value>Token</value></data>
+  <data name="HaTokenTooltip" xml:space="preserve"><value>Long-lived access token.</value></data>
+  <data name="TvEntityLabel" xml:space="preserve"><value>TV entity</value></data>
+  <data name="TvEntityTooltip" xml:space="preserve"><value>media_player entity, e.g. media_player.tv.</value></data>
+  <data name="HdmiSourceLabel" xml:space="preserve"><value>HDMI source</value></data>
+  <data name="HdmiSourceTooltip" xml:space="preserve"><value>Value for select_source (e.g. HDMI 1). Leave empty if unsupported.</value></data>
+  <data name="HdmiUriLabel" xml:space="preserve"><value>HDMI URI</value></data>
+  <data name="HdmiUriTooltip" xml:space="preserve"><value>Deep-link URI for play_media (Android/Google TV).</value></data>
+  <data name="TvStartupLabel" xml:space="preserve"><value>Delay (sec)</value></data>
+  <data name="TvStartupTooltip" xml:space="preserve"><value>Wait after turning the TV on before switching input.</value></data>
+  <data name="TvAutoHomeLabel" xml:space="preserve"><value>Home on exit</value></data>
+  <data name="TvAutoHomeTooltip" xml:space="preserve"><value>Send HOME to the TV when leaving Console Mode.</value></data>
+  <data name="TvAutoOffLabel" xml:space="preserve"><value>Turn off on exit</value></data>
+  <data name="TvAutoOffTooltip" xml:space="preserve"><value>Turn the TV off when leaving Console Mode.</value></data>
+
+  <data name="GamesTitle" xml:space="preserve"><value>Per-game profiles</value></data>
+  <data name="GamesDescription" xml:space="preserve"><value>While Console Mode is active, the selected game uses its own monitor profile.</value></data>
+  <data name="GamesDescriptionTooltip" xml:space="preserve"><value>Rules match a Steam app id or a process name.</value></data>
+  <data name="RulesCount" xml:space="preserve"><value>Rules: {0}</value></data>
+  <data name="NoRules" xml:space="preserve"><value>No rules yet</value></data>
+  <data name="ColumnGame" xml:space="preserve"><value>Game</value></data>
+  <data name="ColumnProfile" xml:space="preserve"><value>Profile</value></data>
+  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="AddRuleTitle" xml:space="preserve"><value>Add rule</value></data>
+  <data name="SteamGameLabel" xml:space="preserve"><value>Steam game</value></data>
+  <data name="SteamGamePlaceholder" xml:space="preserve"><value>Choose an installed game…</value></data>
+  <data name="SteamGameTooltip" xml:space="preserve"><value>Installed Steam games and shortcuts.</value></data>
+  <data name="ManualProcessLabel" xml:space="preserve"><value>Or process name (non-Steam)</value></data>
+  <data name="ManualProcessPlaceholder" xml:space="preserve"><value>e.g. EldenRing.exe</value></data>
+  <data name="ManualProcessTooltip" xml:space="preserve"><value>Process name without .exe is also accepted.</value></data>
+  <data name="RuleProfilePlaceholder" xml:space="preserve"><value>Monitor profile</value></data>
+  <data name="AddButton" xml:space="preserve"><value>Add</value></data>
+  <data name="GamesFound" xml:space="preserve"><value>Games found: {0}</value></data>
+  <data name="GamesNotFound" xml:space="preserve"><value>No games found</value></data>
+  <data name="GamesSearching" xml:space="preserve"><value>Searching for Steam games…</value></data>
+  <data name="GamesError" xml:space="preserve"><value>Failed to load Steam games</value></data>
+  <data name="AddRuleNeedProfile" xml:space="preserve"><value>Specify a monitor profile.</value></data>
+  <data name="AddRuleNeedGame" xml:space="preserve"><value>Choose a Steam game or enter a process name.</value></data>
+  <data name="AddRuleUnknownGame" xml:space="preserve"><value>Could not determine the game.</value></data>
+  <data name="AddRuleAdded" xml:space="preserve"><value>Added: {0} → {1}</value></data>
+  <data name="ProcessSuffix" xml:space="preserve"><value>{0} (process)</value></data>
+
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Saved" xml:space="preserve"><value>Saved</value></data>
+  <data name="ResetDone" xml:space="preserve"><value>Tab values reset (not saved yet).</value></data>
+  <data name="Cleared" xml:space="preserve"><value>List cleared (not saved yet).</value></data>
+  <data name="ValidationProfilesRequired" xml:space="preserve"><value>Specify Console and Desktop profiles.</value></data>
+  <data name="ValidationTokenRequired" xml:space="preserve"><value>TV Control requires a Home Assistant token.</value></data>
+  <data name="ValidationServerRequired" xml:space="preserve"><value>Specify the Home Assistant server.</value></data>
+  <data name="SaveError" xml:space="preserve"><value>Save failed: {0}</value></data>
+
+  <data name="StatusLabel" xml:space="preserve"><value>Status</value></data>
+  <data name="Enabled" xml:space="preserve"><value>On</value></data>
+  <data name="Disabled" xml:space="preserve"><value>Off</value></data>
+  <data name="ModeConsole" xml:space="preserve"><value>Console Mode</value></data>
+  <data name="ModeDesktop" xml:space="preserve"><value>Desktop Mode</value></data>
+  <data name="StatusGame" xml:space="preserve"><value>Game: {0}</value></data>
+  <data name="GoConsole" xml:space="preserve"><value>Switch to Console Mode</value></data>
+  <data name="GoDesktop" xml:space="preserve"><value>Switch to Desktop Mode</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Exit" xml:space="preserve"><value>Exit</value></data>
+
+  <data name="TabLog" xml:space="preserve"><value>Log</value></data>
+  <data name="OpenDataFolder" xml:space="preserve"><value>Data folder</value></data>
+  <data name="OpenDataFolderTooltip" xml:space="preserve"><value>Open the application data folder (%APPDATA%\ConsoleModeSwitcher).</value></data>
+  <data name="LiveLogTitle" xml:space="preserve"><value>Live log</value></data>
+  <data name="LiveLogTooltip" xml:space="preserve"><value>Updates automatically.</value></data>
+  <data name="ExportLog" xml:space="preserve"><value>Export log</value></data>
+  <data name="ExportLogTooltip" xml:space="preserve"><value>Save the current log file.</value></data>
+  <data name="ExportLogTitle" xml:space="preserve"><value>Save log</value></data>
+  <data name="LogExported" xml:space="preserve"><value>Log exported</value></data>
+  <data name="LogExportError" xml:space="preserve"><value>Export failed: {0}</value></data>
+  <data name="NoLogEntries" xml:space="preserve"><value>No log entries yet</value></data>
+  <data name="OpenFolderError" xml:space="preserve"><value>Failed to open the data folder</value></data>
+
+  <data name="TabProfiles" xml:space="preserve"><value>Profiles</value></data>
+  <data name="ProfilesTitle" xml:space="preserve"><value>Display profiles</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Create a profile from the current layout, then assign it to Console or Desktop mode.</value></data>
+  <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Profiles are stored in %APPDATA%\ConsoleModeSwitcher\profiles. Hover over a profile to see its parameters.</value></data>
+  <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Profile name</value></data>
+  <data name="CreateFromCurrent" xml:space="preserve"><value>Create new</value></data>
+  <data name="CreateFromCurrentTooltip" xml:space="preserve"><value>Capture the current display configuration as a new profile.</value></data>
+  <data name="RenameProfile" xml:space="preserve"><value>Rename</value></data>
+  <data name="RenameProfileTooltip" xml:space="preserve"><value>Rename the selected profile. Profiles in use cannot be renamed.</value></data>
+  <data name="DeleteProfile" xml:space="preserve"><value>Delete</value></data>
+  <data name="DeleteProfileTooltip" xml:space="preserve"><value>Delete the selected profile. Profiles in use cannot be deleted.</value></data>
+  <data name="ApplyProfile" xml:space="preserve"><value>Apply</value></data>
+  <data name="ApplyProfileTooltip" xml:space="preserve"><value>Apply the selected profile to the displays now.</value></data>
+  <data name="ProfileCreated" xml:space="preserve"><value>Profile created</value></data>
+  <data name="ProfileRenamed" xml:space="preserve"><value>Profile renamed</value></data>
+  <data name="ProfileDeleted" xml:space="preserve"><value>Profile deleted</value></data>
+  <data name="ProfileApplied" xml:space="preserve"><value>Profile applied</value></data>
+  <data name="ProfileNameRequired" xml:space="preserve"><value>Enter a profile name.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>The profile name is invalid.</value></data>
+  <data name="ProfileExists" xml:space="preserve"><value>A profile with this name already exists.</value></data>
+  <data name="ProfileNotFound" xml:space="preserve"><value>Profile not found: {0}</value></data>
+  <data name="ProfileInUse" xml:space="preserve"><value>The profile is in use. Reassign it first.</value></data>
+  <data name="ProfileCaptureFailed" xml:space="preserve"><value>Failed to capture the current display configuration.</value></data>
+  <data name="ProfileSaveFailed" xml:space="preserve"><value>Failed to save the profile.</value></data>
+  <data name="ProfileReadFailed" xml:space="preserve"><value>Failed to read the profile.</value></data>
+  <data name="ProfileApplyFailed" xml:space="preserve"><value>Failed to apply the profile.</value></data>
+  <data name="ProfileRenameFailed" xml:space="preserve"><value>Failed to rename the profile.</value></data>
+  <data name="ProfileDeleteFailed" xml:space="preserve"><value>Failed to delete the profile.</value></data>
+  <data name="SelectProfile" xml:space="preserve"><value>Select a profile first.</value></data>
+  <data name="ProfileTooltipHeader" xml:space="preserve"><value>Profile: {0}</value></data>
+  <data name="ProfileTooltipDisplays" xml:space="preserve"><value>Displays: {0}</value></data>
+  <data name="ProfileTooltipDisplayN" xml:space="preserve"><value>Display {0}</value></data>
+  <data name="ProfileTooltipDisplayTitle" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ProfileTooltipMode" xml:space="preserve"><value>{0}×{1} @ {2} Hz</value></data>
+  <data name="ProfileTooltipPosition" xml:space="preserve"><value>position ({0}, {1})</value></data>
+  <data name="ProfileTooltipPrimary" xml:space="preserve"><value>primary</value></data>
+  <data name="ProfileTooltipPixelFormat" xml:space="preserve"><value>format {0}</value></data>
+  <data name="ProfileTooltipPixelClock" xml:space="preserve"><value>pixel clock {0} MHz</value></data>
+  <data name="ProfileTooltipEdid" xml:space="preserve"><value>EDID {0}</value></data>
+  <data name="ProfileTooltipNoDisplays" xml:space="preserve"><value>No active displays</value></data>
+  <data name="ProfileTooltipReadError" xml:space="preserve"><value>Could not read the profile.</value></data>
+  <data name="ProfileTooltipHdr" xml:space="preserve"><value>HDR: {0}</value></data>
+  <data name="ProfileTooltipAdvancedColor" xml:space="preserve"><value>Advanced color: {0}</value></data>
+
+  <data name="SectionConnection" xml:space="preserve"><value>Connection</value></data>
+  <data name="SectionRouting" xml:space="preserve"><value>Routing</value></data>
+  <data name="SectionAutomation" xml:space="preserve"><value>Automation</value></data>
+  <data name="UsedBadge" xml:space="preserve"><value>In use</value></data>
+  <data name="ConsoleBadge" xml:space="preserve"><value>Console</value></data>
+  <data name="DesktopBadge" xml:space="preserve"><value>Desktop</value></data>
+  <data name="SetConsoleProfile" xml:space="preserve"><value>Set as Console mode</value></data>
+  <data name="SetConsoleProfileTooltip" xml:space="preserve"><value>Use the selected profile when entering Console Mode.</value></data>
+  <data name="ClearConsoleProfile" xml:space="preserve"><value>Remove from Console mode</value></data>
+  <data name="ClearConsoleProfileTooltip" xml:space="preserve"><value>Unassign this profile from Console Mode. Console Mode will be blocked until another profile is assigned.</value></data>
+  <data name="ConsoleProfileAssigned" xml:space="preserve"><value>Console mode profile set to '{0}'.</value></data>
+  <data name="ConsoleProfileCleared" xml:space="preserve"><value>Console mode profile removed. Console Mode is blocked until a profile is assigned.</value></data>
+  <data name="ProfileManagedByApp" xml:space="preserve"><value>The Desktop profile is managed automatically and cannot be renamed.</value></data>
+  <data name="ProfileNameReserved" xml:space="preserve"><value>This name is reserved for the system Desktop profile.</value></data>
+  <data name="EmptyProfiles" xml:space="preserve"><value>No display profiles yet. Create one below.</value></data>
+  <data name="SwitchToLight" xml:space="preserve"><value>Switch to light theme</value></data>
+  <data name="SwitchToDark" xml:space="preserve"><value>Switch to dark theme</value></data>
+
+  <data name="ActiveStatus" xml:space="preserve"><value>Active</value></data>
+  <data name="InactiveStatus" xml:space="preserve"><value>Disabled</value></data>
+  <data name="MonitoringToggleTooltip" xml:space="preserve"><value>Enable or disable monitoring</value></data>
+  <data name="ModeBadgeTooltip" xml:space="preserve"><value>Current mode</value></data>
+  <data name="GamepadsBadgeTooltip" xml:space="preserve"><value>Connected gamepads</value></data>
+  <data name="ModeConsoleShort" xml:space="preserve"><value>Console</value></data>
+  <data name="ModeDesktopShort" xml:space="preserve"><value>Desktop</value></data>
+  <data name="GamepadsConnected" xml:space="preserve"><value>Gamepads: {0}</value></data>
+  <data name="Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
+  <data name="Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="CloseWindow" xml:space="preserve"><value>Close</value></data>
+</root>

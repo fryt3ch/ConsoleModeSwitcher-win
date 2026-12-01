@@ -1,0 +1,622 @@
+<Window
+    x:Class="ConsoleModeSwitcher.Views.SettingsWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:ConsoleModeSwitcher.Localization"
+    xmlns:models="using:ConsoleModeSwitcher.Models"
+    xmlns:services="using:ConsoleModeSwitcher.Services"
+    Title="{Binding [WindowTitle], Source={x:Static loc:Localizer.Instance}}"
+    Width="1000" Height="820"
+    MinWidth="820" MinHeight="600"
+    Background="Transparent"
+    WindowDecorations="BorderOnly"
+    ExtendClientAreaToDecorationsHint="True"
+    WindowStartupLocation="CenterScreen"
+    KeyDown="OnWindowKeyDown">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Custom title bar / app header -->
+        <Border Grid.Row="0" x:Name="TitleBar" Padding="9,12,10,10"
+                Background="Transparent"
+                Win32Properties.NonClientHitTestResult="Caption">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Border Width="46" Height="46" CornerRadius="10"
+                        Background="{DynamicResource SystemControlBackgroundAccentBrush}">
+                    <Viewbox Width="20" Height="20" Stretch="Uniform"
+                             HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path Data="{StaticResource IconGamepad}"
+                              Fill="{DynamicResource AccentButtonForeground}"
+                              Width="24" Height="24" />
+                    </Viewbox>
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding [AppName], Source={x:Static loc:Localizer.Instance}}"
+                                   FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Border x:Name="MonitoringStatusBadge" Classes="statusBadge"
+                                VerticalAlignment="Center"
+                                Cursor="Hand"
+                                Win32Properties.NonClientHitTestResult="Client"
+                                PointerPressed="MonitoringStatusBadge_PointerPressed"
+                                ToolTip.Tip="{Binding [MonitoringToggleTooltip], Source={x:Static loc:Localizer.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" />
+                                <TextBlock x:Name="MonitoringStatusText" FontSize="11"
+                                           FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="ModeStatusBadge" Classes="modeBadge"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding [ModeBadgeTooltip], Source={x:Static loc:Localizer.Instance}}">
+                            <TextBlock x:Name="ModeStatusText" FontSize="11"
+                                       FontWeight="Medium" VerticalAlignment="Center" />
+                        </Border>
+                        <Border x:Name="GamepadStatusBadge" Classes="gamepadPill"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding [GamepadsBadgeTooltip], Source={x:Static loc:Localizer.Instance}}">
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <Viewbox Width="13" Height="13" Stretch="Uniform"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="{StaticResource IconGamepad}"
+                                              Fill="{DynamicResource GamepadPillForegroundBrush}"
+                                              Stretch="None" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock x:Name="GamepadCountText" Text="0" FontSize="11"
+                                           FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource GamepadPillForegroundBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="HeaderSubtitle" Classes="muted" FontSize="12" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="0"
+                            VerticalAlignment="Center">
+                    <Button x:Name="MinimizeButton" Classes="caption"
+                            Win32Properties.NonClientHitTestResult="Client"
+                            Click="MinimizeButton_Click"
+                            ToolTip.Tip="{Binding [Minimize], Source={x:Static loc:Localizer.Instance}}">
+                        <TextBlock Text="&#xE921;"
+                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="10"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
+                    <Button x:Name="MaximizeButton" Classes="caption"
+                            Win32Properties.NonClientHitTestResult="Client"
+                            Click="MaximizeButton_Click"
+                            ToolTip.Tip="{Binding [Maximize], Source={x:Static loc:Localizer.Instance}}">
+                        <TextBlock x:Name="MaximizeIcon" Text="&#xE922;"
+                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="10"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
+                    <Button x:Name="CloseButton" Classes="caption close"
+                            Win32Properties.NonClientHitTestResult="Client"
+                            Click="CloseButton_Click"
+                            ToolTip.Tip="{Binding [CloseWindow], Source={x:Static loc:Localizer.Instance}}">
+                        <TextBlock Text="&#xE8BB;"
+                                   FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="10"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Navigation rail + content -->
+        <Grid Grid.Row="1" ColumnDefinitions="64,*">
+
+            <Border Grid.Column="0" BorderThickness="0,0,1,0"
+                    BorderBrush="{DynamicResource SeparatorBrush}">
+                <Grid RowDefinitions="*,Auto">
+                    <StackPanel Grid.Row="0" Spacing="4" Margin="0,8,0,0"
+                                HorizontalAlignment="Center" VerticalAlignment="Top">
+                        <Button x:Name="NavGeneralButton" Classes="nav" Tag="TabGeneral"
+                                Click="Nav_Click"
+                                ToolTip.Tip="{Binding [TabGeneral], Source={x:Static loc:Localizer.Instance}}">
+                            <Viewbox Width="20" Height="20" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconGeneral}"
+                                      Width="24" Height="24"
+                                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                                      StrokeLineCap="Round" StrokeJoin="Round" />
+                            </Viewbox>
+                        </Button>
+                        <Button x:Name="NavProfilesButton" Classes="nav" Tag="TabProfiles"
+                                Click="Nav_Click"
+                                ToolTip.Tip="{Binding [TabProfiles], Source={x:Static loc:Localizer.Instance}}">
+                            <Viewbox Width="20" Height="20" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconProfiles}"
+                                      Width="24" Height="24"
+                                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                                      StrokeLineCap="Round" StrokeJoin="Round" />
+                            </Viewbox>
+                        </Button>
+                        <Button x:Name="NavTvButton" Classes="nav" Tag="TabTv"
+                                Click="Nav_Click"
+                                ToolTip.Tip="{Binding [TabTv], Source={x:Static loc:Localizer.Instance}}">
+                            <Viewbox Width="20" Height="20" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconTv}"
+                                      Width="24" Height="24"
+                                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                                      StrokeLineCap="Round" StrokeJoin="Round" />
+                            </Viewbox>
+                        </Button>
+                        <Button x:Name="NavGamesButton" Classes="nav" Tag="TabGames"
+                                Click="Nav_Click"
+                                ToolTip.Tip="{Binding [TabGames], Source={x:Static loc:Localizer.Instance}}">
+                            <Viewbox Width="20" Height="20" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconGamepad}"
+                                      Width="24" Height="24"
+                                      Fill="{Binding $parent[Button].Foreground}" />
+                            </Viewbox>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Spacing="6" Margin="0,0,0,10"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                        <Border Height="1" Width="28" Background="{DynamicResource SeparatorBrush}" />
+                        <Button x:Name="NavLogButton" Classes="nav" Tag="TabLog"
+                                Click="Nav_Click"
+                                ToolTip.Tip="{Binding [TabLog], Source={x:Static loc:Localizer.Instance}}">
+                            <Viewbox Width="20" Height="20" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconLog}"
+                                      Width="24" Height="24"
+                                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                                      StrokeLineCap="Round" StrokeJoin="Round" />
+                            </Viewbox>
+                        </Button>
+                        <Button x:Name="OpenDataFolderButton" Classes="nav"
+                                Click="OpenDataFolder_Click"
+                                ToolTip.Tip="{Binding [OpenDataFolderTooltip], Source={x:Static loc:Localizer.Instance}}">
+                            <Viewbox Width="20" Height="20" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconFolder}"
+                                      Width="24" Height="24"
+                                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                                      StrokeLineCap="Round" StrokeJoin="Round" />
+                            </Viewbox>
+                        </Button>
+                        <Button x:Name="ThemeButton" Classes="nav"
+                                Click="ThemeButton_Click">
+                            <Viewbox Width="20" Height="20" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Path x:Name="ThemeIcon"
+                                      Data="{StaticResource IconSun}"
+                                      Width="24" Height="24"
+                                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+                                      StrokeLineCap="Round" StrokeJoin="Round" />
+                            </Viewbox>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TabControl x:Name="Tabs" Grid.Column="1" Classes="pages"
+                        SelectionChanged="Tabs_SelectionChanged"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch">
+
+                <!-- General -->
+                <TabItem x:Name="GeneralTab">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="20,10,20,16" Spacing="14">
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="{Binding [SectionInterface], Source={x:Static loc:Localizer.Instance}}"
+                                               Classes="sectionTitle" />
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding [LanguageLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel"
+                                                   ToolTip.Tip="{Binding [LanguageTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <ComboBox x:Name="LanguageCombo" Width="240" HorizontalAlignment="Left"
+                                                  ToolTip.Tip="{Binding [LanguageTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                                  SelectionChanged="LanguageCombo_SelectionChanged">
+                                            <ComboBoxItem Content="{Binding [LangSystem], Source={x:Static loc:Localizer.Instance}}" />
+                                            <ComboBoxItem Content="{Binding [LangRussian], Source={x:Static loc:Localizer.Instance}}" />
+                                            <ComboBoxItem Content="{Binding [LangEnglish], Source={x:Static loc:Localizer.Instance}}" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="14">
+                                    <TextBlock Text="{Binding [SectionBehavior], Source={x:Static loc:Localizer.Instance}}"
+                                               Classes="sectionTitle" />
+
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding [GraceLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="fieldLabel"
+                                                       ToolTip.Tip="{Binding [GraceTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <NumericUpDown x:Name="GracePeriodBox" Minimum="0" Maximum="86400" Increment="10"
+                                                           HorizontalAlignment="Stretch"
+                                                           ToolTip.Tip="{Binding [GraceTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <TextBlock Text="{Binding [WinHoldLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="fieldLabel"
+                                                       ToolTip.Tip="{Binding [WinHoldTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <NumericUpDown x:Name="WinHoldBox" Minimum="1" Maximum="60" Increment="1"
+                                                           HorizontalAlignment="Stretch"
+                                                           ToolTip.Tip="{Binding [WinHoldTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <StackPanel Spacing="2">
+                                        <CheckBox x:Name="AutoSwitchCheck"
+                                                  Content="{Binding [AutoSwitchLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [AutoSwitchTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <CheckBox x:Name="RequireSteamCheck"
+                                                  Content="{Binding [RequireSteamLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [RequireSteamTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <CheckBox x:Name="ApplyDesktopOnStartCheck"
+                                                  Content="{Binding [ApplyDesktopOnStartLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [ApplyDesktopOnStartTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <CheckBox x:Name="AutostartCheck"
+                                                  Content="{Binding [AutostartLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [AutostartTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Display profiles -->
+                <TabItem x:Name="ProfilesTab">
+                    <Grid Margin="20,10,20,16" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{Binding [ProfilesTitle], Source={x:Static loc:Localizer.Instance}}"
+                                       FontSize="18" FontWeight="SemiBold"
+                                       ToolTip.Tip="{Binding [ProfilesDescriptionTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            <TextBlock Text="{Binding [ProfilesDescription], Source={x:Static loc:Localizer.Instance}}"
+                                       Classes="hint" />
+                        </StackPanel>
+
+                        <Border Grid.Row="1" Classes="card" Padding="10">
+                            <Grid RowDefinitions="*,Auto">
+                                <ListBox x:Name="ProfilesList" Background="Transparent" BorderThickness="0"
+                                         SelectionChanged="ProfilesList_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:ProfileListItem">
+                                            <Border Background="Transparent" HorizontalAlignment="Stretch">
+                                                <ToolTip.Tip>
+                                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" MaxWidth="540" />
+                                                </ToolTip.Tip>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="Medium" />
+                                                        <TextBlock Text="{Binding Summary}" Classes="muted"
+                                                                   FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                   MaxLines="1" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                                Spacing="6" VerticalAlignment="Center">
+                                                        <Border Classes="badge" IsVisible="{Binding IsConsole}">
+                                                            <TextBlock Text="{Binding [ConsoleBadge], Source={x:Static loc:Localizer.Instance}}" />
+                                                        </Border>
+                                                        <Border Classes="badge" IsVisible="{Binding IsUsed}">
+                                                            <TextBlock Text="{Binding [UsedBadge], Source={x:Static loc:Localizer.Instance}}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock x:Name="ProfilesEmptyText" Grid.Row="1"
+                                           Text="{Binding [EmptyProfiles], Source={x:Static loc:Localizer.Instance}}"
+                                           Classes="muted" Margin="10,8" IsVisible="False" />
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Row="2" Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBox x:Name="ProfileNameBox"
+                                         PlaceholderText="{Binding [ProfileNamePlaceholder], Source={x:Static loc:Localizer.Instance}}" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button Classes="primary" Margin="0,0,8,8"
+                                            Content="{Binding [CreateFromCurrent], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="CreateProfile_Click"
+                                            ToolTip.Tip="{Binding [CreateFromCurrentTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <Button x:Name="ApplyProfileButton" Margin="0,0,8,8"
+                                            IsVisible="False"
+                                            Content="{Binding [ApplyProfile], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="ApplyProfile_Click"
+                                            ToolTip.Tip="{Binding [ApplyProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <Button x:Name="SetConsoleProfileButton" Margin="0,0,8,8"
+                                            IsVisible="False"
+                                            Content="{Binding [SetConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="SetConsoleProfile_Click"
+                                            ToolTip.Tip="{Binding [SetConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <Button x:Name="ClearConsoleProfileButton" Margin="0,0,8,8"
+                                            IsVisible="False"
+                                            Content="{Binding [ClearConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="ClearConsoleProfile_Click"
+                                            ToolTip.Tip="{Binding [ClearConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <Button x:Name="RenameProfileButton" Margin="0,0,8,8"
+                                            IsVisible="False"
+                                            Content="{Binding [RenameProfile], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="RenameProfile_Click"
+                                            ToolTip.Tip="{Binding [RenameProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <Button x:Name="DeleteProfileButton" Classes="danger" Margin="0,0,8,8"
+                                            IsVisible="False"
+                                            Content="{Binding [DeleteProfile], Source={x:Static loc:Localizer.Instance}}"
+                                            Click="DeleteProfile_Click"
+                                            ToolTip.Tip="{Binding [DeleteProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- TV Control -->
+                <TabItem x:Name="TvTab">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="20,10,20,16" Spacing="14">
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="4">
+                                    <CheckBox x:Name="TVControlCheck"
+                                              Content="{Binding [TVControlLabel], Source={x:Static loc:Localizer.Instance}}"
+                                              ToolTip.Tip="{Binding [TVControlTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <TextBlock Text="{Binding [TVControlTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                               Classes="hint" Margin="28,0,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="{Binding [SectionConnection], Source={x:Static loc:Localizer.Instance}}"
+                                               Classes="sectionTitle" />
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding [HaServerLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel"
+                                                   ToolTip.Tip="{Binding [HaServerTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <TextBox x:Name="HAServerBox" PlaceholderText="http://homeassistant.local:8123" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding [HaTokenLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel"
+                                                   ToolTip.Tip="{Binding [HaTokenTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <TextBox x:Name="HATokenBox" PasswordChar="●" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="{Binding [SectionRouting], Source={x:Static loc:Localizer.Instance}}"
+                                               Classes="sectionTitle" />
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding [TvEntityLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel"
+                                                   ToolTip.Tip="{Binding [TvEntityTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <TextBox x:Name="TVEntityBox" PlaceholderText="media_player.tv" />
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="20">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding [HdmiSourceLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="fieldLabel"
+                                                       ToolTip.Tip="{Binding [HdmiSourceTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <TextBox x:Name="TVSourceBox" PlaceholderText="HDMI 1" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <TextBlock Text="{Binding [TvStartupLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="fieldLabel"
+                                                       ToolTip.Tip="{Binding [TvStartupTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <NumericUpDown x:Name="TVStartupBox" Minimum="0" Maximum="120" Increment="1"
+                                                           HorizontalAlignment="Stretch"
+                                                           ToolTip.Tip="{Binding [TvStartupTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding [HdmiUriLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel"
+                                                   ToolTip.Tip="{Binding [HdmiUriTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <TextBox x:Name="TVHdmiUriBox" TextWrapping="Wrap"
+                                                 AcceptsReturn="False" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="{Binding [SectionAutomation], Source={x:Static loc:Localizer.Instance}}"
+                                               Classes="sectionTitle" />
+                                    <CheckBox x:Name="TVAutoHomeCheck"
+                                              Content="{Binding [TvAutoHomeLabel], Source={x:Static loc:Localizer.Instance}}"
+                                              ToolTip.Tip="{Binding [TvAutoHomeTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                    <CheckBox x:Name="TVAutoOffCheck"
+                                              Content="{Binding [TvAutoOffLabel], Source={x:Static loc:Localizer.Instance}}"
+                                              ToolTip.Tip="{Binding [TvAutoOffTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Game Profiles -->
+                <TabItem x:Name="GamesTab">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="20,10,20,16" Spacing="14">
+
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding [GamesTitle], Source={x:Static loc:Localizer.Instance}}"
+                                           FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding [GamesDescription], Source={x:Static loc:Localizer.Instance}}"
+                                           Classes="hint"
+                                           ToolTip.Tip="{Binding [GamesDescriptionTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                            </StackPanel>
+
+                            <Border Classes="card" Padding="12">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,160,44" ColumnSpacing="8" Margin="10,0,6,0">
+                                        <TextBlock Text="{Binding [ColumnGame], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel" />
+                                        <TextBlock Grid.Column="1" Text="{Binding [ColumnProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel" />
+                                    </Grid>
+
+                                    <ScrollViewer MaxHeight="300"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl x:Name="RulesList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:GameRuleItem">
+                                                    <Border Padding="10,8" Margin="0,1"
+                                                            Background="Transparent"
+                                                            HorizontalAlignment="Stretch">
+                                                        <Grid ColumnDefinitions="*,160,44" ColumnSpacing="8">
+                                                            <TextBlock Text="{Binding Game}" VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <Border Grid.Column="1" Classes="inset" Padding="9,3"
+                                                                    HorizontalAlignment="Left">
+                                                                <TextBlock Text="{Binding Profile}" FontSize="12" />
+                                                            </Border>
+                                                            <Button Grid.Column="2" Classes="icon danger"
+                                                                    HorizontalAlignment="Right"
+                                                                    Click="RemoveRule_Click"
+                                                                    ToolTip.Tip="{Binding [Remove], Source={x:Static loc:Localizer.Instance}}">
+                                                                <Path Data="{StaticResource IconClose}"
+                                                                      Stroke="{DynamicResource StatusErrorTextBrush}"
+                                                                      StrokeThickness="1.8" StrokeLineCap="Round"
+                                                                      Stretch="Uniform" Width="13" Height="13" />
+                                                            </Button>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+
+                                    <TextBlock x:Name="RuleCountText" Classes="muted" FontSize="12"
+                                               Margin="10,0,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="card">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="{Binding [AddRuleTitle], Source={x:Static loc:Localizer.Instance}}"
+                                               Classes="sectionTitle" />
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding [SteamGameLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel"
+                                                   ToolTip.Tip="{Binding [SteamGameTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <ComboBox x:Name="SteamGameCombo" HorizontalAlignment="Stretch"
+                                                  PlaceholderText="{Binding [SteamGamePlaceholder], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [SteamGameTooltip], Source={x:Static loc:Localizer.Instance}}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="services:SteamGame">
+                                                    <TextBlock Text="{Binding DisplayName}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding [ManualProcessLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="fieldLabel"
+                                                   ToolTip.Tip="{Binding [ManualProcessTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <TextBox x:Name="ManualProcessBox"
+                                                 PlaceholderText="{Binding [ManualProcessPlaceholder], Source={x:Static loc:Localizer.Instance}}" />
+                                    </StackPanel>
+
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <ComboBox x:Name="RuleProfileCombo" IsEditable="True" HorizontalAlignment="Stretch"
+                                                  PlaceholderText="{Binding [RuleProfilePlaceholder], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [ProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <Button Grid.Column="1" Classes="primary"
+                                                Click="AddRule_Click">
+                                            <Button.Content>
+                                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                                    <Path Data="{StaticResource IconPlus}" Stroke="{DynamicResource AccentButtonForeground}"
+                                                          StrokeThickness="1.9" StrokeLineCap="Round"
+                                                          Stretch="Uniform" Width="12" Height="12" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding [AddButton], Source={x:Static loc:Localizer.Instance}}"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button.Content>
+                                        </Button>
+                                    </Grid>
+
+                                    <TextBlock x:Name="GamesStatusText" Classes="muted" FontSize="12" />
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Live log -->
+                <TabItem x:Name="LogTab">
+                    <Grid Margin="20,10,20,16" RowDefinitions="Auto,*" RowSpacing="14">
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding [LiveLogTitle], Source={x:Static loc:Localizer.Instance}}"
+                                           FontSize="18" FontWeight="SemiBold"
+                                           ToolTip.Tip="{Binding [LiveLogTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                <TextBlock Text="{Binding [LiveLogTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                           Classes="hint" />
+                            </StackPanel>
+                            <Button Grid.Column="1" VerticalAlignment="Top"
+                                    Content="{Binding [ExportLog], Source={x:Static loc:Localizer.Instance}}"
+                                    Click="ExportLog_Click"
+                                    ToolTip.Tip="{Binding [ExportLogTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                        </Grid>
+
+                        <Border Grid.Row="1" Classes="card" Padding="8">
+                            <TextBox x:Name="LogTextBox"
+                                     IsReadOnly="True"
+                                     AcceptsReturn="True"
+                                     TextWrapping="NoWrap"
+                                     FontFamily="Consolas"
+                                     FontSize="12"
+                                     Padding="12,10"
+                                     Background="{DynamicResource LogBackgroundBrush}"
+                                     BorderThickness="0"
+                                     CornerRadius="8"
+                                     VerticalAlignment="Stretch"
+                                     VerticalContentAlignment="Top"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                        </Border>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+        </Grid>
+
+        <Border x:Name="StatusPanel" Grid.Row="1" Classes="statusBar" IsVisible="False"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="20,0,20,20" ZIndex="10" IsHitTestVisible="False"
+                MaxWidth="620">
+            <Border.Transitions>
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
+                </Transitions>
+            </Border.Transitions>
+            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center"
+                           FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

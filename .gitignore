@@ -1,1 +1,7 @@
-MonitorProfileSwitcher/
+.idea/
+# Build output
+bin/
+obj/
+.vs/
+publish/
+*.user
