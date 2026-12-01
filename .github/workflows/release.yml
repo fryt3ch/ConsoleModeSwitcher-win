@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
+        run: dotnet publish src/ConsoleModeSwitcher/ConsoleModeSwitcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+
+      - name: Zip
+        run: Compress-Archive -Path publish\* -DestinationPath ConsoleModeSwitcher-win-x64.zip -Force
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: 2.0.0.${{ github.run_number }}
+          name: 2.0.0.${{ github.run_number }}
+          files: ConsoleModeSwitcher-win-x64.zip
+          generate_release_notes: true
