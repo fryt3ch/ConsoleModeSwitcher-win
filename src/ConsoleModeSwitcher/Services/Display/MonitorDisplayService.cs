@@ -81,22 +81,7 @@ public static class MonitorDisplayService
             var targetName = DisplayConfigNative.TryGetTargetName(builder.AdapterId, builder.TargetId);
             var hdr = DisplayConfigNative.TryGetHdrState(builder.AdapterId, builder.TargetId);
 
-            var identity = new DisplayMonitorModel
-            {
-                EdidManufactureId = targetName?.EdidManufactureId ?? 0,
-                EdidProductCodeId = targetName?.EdidProductCodeId ?? 0,
-                DevicePath = targetName?.MonitorDevicePath ?? string.Empty,
-                FriendlyName = targetName?.MonitorFriendlyDeviceName ?? string.Empty,
-                OutputTechnology = targetName?.OutputTechnology ?? 0,
-            };
-
-            if (hdr is not null)
-            {
-                identity.HdrSupported = hdr.Value.Supported;
-                identity.HdrEnabled = hdr.Value.Enabled;
-                identity.HdrActive = hdr.Value.Active;
-                identity.HdrLegacy = hdr.Value.Legacy;
-            }
+            var identity = CreateIdentity(builder.AdapterId, builder.TargetId, targetName, hdr);
 
             var gdiName = DisplayConfigNative.TryFindGdiDeviceForMonitorPath(identity.DevicePath);
             if (string.IsNullOrWhiteSpace(gdiName))
@@ -122,7 +107,8 @@ public static class MonitorDisplayService
                 modeSet.Add((builder.CurrentWidth, builder.CurrentHeight, builder.CurrentRefresh));
             }
 
-            if (modeSet.Count == 0 && DisplayConfigNative.TryGetTargetPreferredMode(builder.AdapterId, builder.TargetId) is { } preferred)
+            if (modeSet.Count == 0 &&
+                DisplayConfigNative.TryGetTargetPreferredMode(builder.AdapterId, builder.TargetId) is { } preferred)
             {
                 var signal = preferred.TargetMode.TargetVideoSignalInfo;
                 var refresh = signal.VSyncFreq.Denominator != 0
@@ -152,6 +138,9 @@ public static class MonitorDisplayService
                 Identity = identity,
                 HdrSupported = identity.HdrSupported == true,
                 IsActive = builder.IsActive,
+                CurrentWidth = builder.CurrentWidth,
+                CurrentHeight = builder.CurrentHeight,
+                CurrentRefreshHz = builder.CurrentRefresh,
                 Modes = modeOptions,
             });
         }
@@ -162,31 +151,199 @@ public static class MonitorDisplayService
             .ToList();
     }
 
+    public static bool TryCaptureCurrent(out MonitorProfileFile? draft)
+    {
+        draft = null;
+
+        try
+        {
+            if (!DisplayConfigNative.TryQuery(
+                    DisplayConfigNative.QdcOnlyActivePaths,
+                    out var paths,
+                    out var modes,
+                    out var error))
+            {
+                AppLogger.Warn($"Failed to capture the current display layout ({error}).");
+                return false;
+            }
+
+            var configs = new List<MonitorConfigFile>();
+
+            foreach (var path in paths)
+            {
+                if ((path.Flags & DisplayConfigNative.PathActive) == 0)
+                {
+                    continue;
+                }
+
+                var targetMode = FindMode(path.TargetInfo.ModeInfoIdx, modes, DisplayConfigNative.ModeInfoTypeTarget);
+                var sourceMode = FindMode(path.SourceInfo.ModeInfoIdx, modes, DisplayConfigNative.ModeInfoTypeSource);
+
+                if (targetMode is null || sourceMode is null)
+                {
+                    continue;
+                }
+
+                var targetName = DisplayConfigNative.TryGetTargetName(
+                    path.TargetInfo.AdapterId,
+                    path.TargetInfo.Id);
+                var hdr = DisplayConfigNative.TryGetHdrState(
+                    path.TargetInfo.AdapterId,
+                    path.TargetInfo.Id);
+                var identity = CreateIdentity(path.TargetInfo.AdapterId, path.TargetInfo.Id, targetName, hdr);
+
+                var signal = targetMode.Value.TargetMode.TargetVideoSignalInfo;
+                var width = sourceMode.Value.SourceMode.Width;
+                var height = sourceMode.Value.SourceMode.Height;
+                var refresh = signal.VSyncFreq.Denominator != 0
+                    ? (uint)Math.Round((double)signal.VSyncFreq.Numerator / signal.VSyncFreq.Denominator)
+                    : (uint)Math.Round(
+                        (double)path.TargetInfo.RefreshRate.Numerator /
+                        Math.Max(1u, path.TargetInfo.RefreshRate.Denominator));
+
+                if (width < 640 || height < 480)
+                {
+                    width = signal.ActiveSize.Cx;
+                    height = signal.ActiveSize.Cy;
+                }
+
+                configs.Add(new MonitorConfigFile
+                {
+                    Monitor = identity,
+                    Width = width,
+                    Height = height,
+                    RefreshHz = refresh == 0 ? 60 : refresh,
+                    X = sourceMode.Value.SourceMode.Position.X,
+                    Y = sourceMode.Value.SourceMode.Position.Y,
+                    Primary = sourceMode.Value.SourceMode.Position.X == 0 &&
+                              sourceMode.Value.SourceMode.Position.Y == 0,
+                    Enabled = true,
+                    HdrEnabled = identity.HdrSupported == true ? identity.HdrEnabled : null,
+                });
+            }
+
+            if (configs.Count == 0)
+            {
+                return false;
+            }
+
+            var primary = configs.FirstOrDefault(config => config.Primary) ?? configs[0];
+            foreach (var config in configs)
+            {
+                config.X -= primary.X;
+                config.Y -= primary.Y;
+                config.Primary = ReferenceEquals(config, primary);
+            }
+
+            draft = new MonitorProfileFile
+            {
+                Version = 3,
+                Monitors = configs,
+                CreatedUtc = DateTime.UtcNow,
+            };
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to capture the current display layout", ex);
+            return false;
+        }
+    }
+
     public static bool TryApply(MonitorProfileFile profile, out string? error)
     {
         error = null;
 
         try
         {
-            if (profile.Width < 640 || profile.Height < 480 || profile.RefreshHz == 0)
+            var enabled = (profile.Monitors ?? new List<MonitorConfigFile>())
+                .Where(config => config.Enabled)
+                .ToList();
+
+            if (enabled.Count == 0)
             {
-                error = "DisplayModeUnsupported";
+                error = "NoEnabledDisplays";
+                return false;
+            }
+
+            foreach (var config in enabled)
+            {
+                if (config.Width < 640 || config.Height < 480 || config.RefreshHz == 0)
+                {
+                    error = "DisplayModeUnsupported";
+                    return false;
+                }
+            }
+
+            var primaryConfig = enabled.FirstOrDefault(config => config.Primary) ?? enabled[0];
+            if (enabled.Count(config => config.Primary) > 1)
+            {
+                error = "PrimaryRequired";
                 return false;
             }
 
             var monitors = GetMonitors();
-            var match = monitors.FirstOrDefault(monitor => IsSameMonitor(profile.Monitor, monitor.Identity));
-            if (match is null)
+            if (monitors.Count == 0)
             {
                 error = "MonitorNotConnected";
-                AppLogger.Warn($"Display profile monitor not found: {MonitorDisplayName(profile.Monitor)}.");
+                return false;
+            }
+
+            var plans = new List<TargetPlan>();
+
+            foreach (var config in enabled)
+            {
+                var match = monitors.FirstOrDefault(monitor =>
+                    IsSameMonitor(config.Monitor, monitor.Identity));
+
+                if (match is null)
+                {
+                    if (ReferenceEquals(config, primaryConfig))
+                    {
+                        error = "MonitorNotConnected";
+                        AppLogger.Warn(
+                            $"Primary display is not connected: {MonitorDisplayName(config.Monitor)}.");
+                        return false;
+                    }
+
+                    AppLogger.Warn(
+                        $"Display is not connected, skipping: {MonitorDisplayName(config.Monitor)}.");
+                    continue;
+                }
+
+                plans.Add(new TargetPlan(
+                    config,
+                    match,
+                    config.X - primaryConfig.X,
+                    config.Y - primaryConfig.Y,
+                    ReferenceEquals(config, primaryConfig)));
+            }
+
+            if (plans.Count == 0)
+            {
+                error = "MonitorNotConnected";
+                return false;
+            }
+
+            if (!plans.Any(plan => plan.IsPrimary))
+            {
+                plans[0].IsPrimary = true;
+                plans[0].X = 0;
+                plans[0].Y = 0;
+            }
+
+            if (HasOverlap(plans))
+            {
+                error = "LayoutOverlap";
+                AppLogger.Warn("Display profile layout contains overlapping monitors.");
                 return false;
             }
 
             if (!DisplayConfigNative.TryQuery(
                     DisplayConfigNative.QdcAllPaths,
-                    out var paths,
-                    out var modes,
+                    out var allPaths,
+                    out var allModes,
                     out var queryError))
             {
                 error = "ProfileApplyFailed";
@@ -194,97 +351,143 @@ public static class MonitorDisplayService
                 return false;
             }
 
-            if (!TryFindTargetPath(
-                    paths,
-                    match.AdapterLow,
-                    match.AdapterHigh,
-                    match.TargetId,
-                    out var path))
+            if (!TryBuildProvisionalConfig(allPaths, allModes, plans, out var provisionPaths, out var provisionModes))
             {
-                error = "MonitorNotConnected";
+                error = "ProfileApplyFailed";
                 return false;
             }
 
-            if (!TryApplySingleTarget(path, modes, out var singleError))
+            if (!DisplayConfigNative.TrySet(provisionPaths, provisionModes, out var activateError))
             {
                 AppLogger.Warn(
-                    $"Failed to activate monitor '{match.DisplayName}' directly ({singleError}); retrying with the extended topology.");
+                    $"Failed to activate the profile displays ({activateError}); retrying with the extended topology.");
 
-                if (!DisplayConfigNative.TrySetTopologyExtend(out var topologyError) ||
+                if (!DisplayConfigNative.TrySetTopologyExtend(out _) ||
                     !DisplayConfigNative.TryQuery(
                         DisplayConfigNative.QdcAllPaths,
-                        out var extendedPaths,
-                        out var extendedModes,
+                        out allPaths,
+                        out allModes,
                         out _) ||
-                    !TryFindTargetPath(
-                        extendedPaths,
-                        match.AdapterLow,
-                        match.AdapterHigh,
-                        match.TargetId,
-                        out var extendedPath) ||
-                    !TryApplySingleTarget(extendedPath, extendedModes, out singleError))
+                    !TryBuildProvisionalConfig(
+                        allPaths,
+                        allModes,
+                        plans,
+                        out provisionPaths,
+                        out provisionModes) ||
+                    !DisplayConfigNative.TrySet(provisionPaths, provisionModes, out activateError))
                 {
                     error = "ProfileApplyFailed";
-                    AppLogger.Warn(
-                        $"Failed to activate monitor '{match.DisplayName}' ({singleError}, topology {topologyError}).");
+                    AppLogger.Warn($"Failed to activate the profile displays ({activateError}).");
                     return false;
                 }
-
-                path = extendedPath;
             }
 
-            string? gdiName = null;
+            Thread.Sleep(300);
+
+            var applied = new List<TargetPlan>();
 
             if (DisplayConfigNative.TryQuery(
                     DisplayConfigNative.QdcOnlyActivePaths,
                     out var activePaths,
                     out _,
-                    out _) &&
-                TryFindTargetPath(
-                    activePaths,
-                    match.AdapterLow,
-                    match.AdapterHigh,
-                    match.TargetId,
-                    out var activePath))
+                    out _))
             {
-                gdiName = DisplayConfigNative.TryGetSourceName(
-                    activePath.SourceInfo.AdapterId,
-                    activePath.SourceInfo.Id);
+                foreach (var plan in plans)
+                {
+                    if (!TryFindTargetPath(
+                            activePaths,
+                            plan.Monitor.AdapterLow,
+                            plan.Monitor.AdapterHigh,
+                            plan.Monitor.TargetId,
+                            out var activePath))
+                    {
+                        if (plan.IsPrimary)
+                        {
+                            error = "MonitorNotConnected";
+                            AppLogger.Warn($"Primary display did not become active: {plan.Monitor.DisplayName}.");
+                            return false;
+                        }
+
+                        continue;
+                    }
+
+                    var gdiName = DisplayConfigNative.TryGetSourceName(
+                                      activePath.SourceInfo.AdapterId,
+                                      activePath.SourceInfo.Id)
+                                  ?? DisplayConfigNative.TryFindGdiDeviceForMonitorPath(plan.Config.Monitor.DevicePath);
+
+                    if (string.IsNullOrWhiteSpace(gdiName))
+                    {
+                        AppLogger.Warn($"Failed to resolve the display device for '{plan.Monitor.DisplayName}'.");
+                        if (plan.IsPrimary)
+                        {
+                            error = "MonitorNotConnected";
+                            return false;
+                        }
+
+                        continue;
+                    }
+
+                    if (!DisplayConfigNative.TryChangeDisplayMode(
+                            gdiName,
+                            plan.Config.Width,
+                            plan.Config.Height,
+                            plan.Config.RefreshHz,
+                            out var changeError))
+                    {
+                        AppLogger.Warn(
+                            $"Failed to set {plan.Config.Width}x{plan.Config.Height}@{plan.Config.RefreshHz} on '{plan.Monitor.DisplayName}' ({changeError}).");
+
+                        if (plan.IsPrimary)
+                        {
+                            error = "DisplayModeUnsupported";
+                            return false;
+                        }
+                    }
+
+                    applied.Add(plan);
+                }
             }
-
-            gdiName ??= DisplayConfigNative.TryFindGdiDeviceForMonitorPath(profile.Monitor.DevicePath);
-
-            if (string.IsNullOrWhiteSpace(gdiName))
+            else
             {
-                error = "MonitorNotConnected";
-                AppLogger.Warn($"Failed to resolve the display device for '{match.DisplayName}'.");
+                error = "ProfileApplyFailed";
                 return false;
             }
 
-            if (!DisplayConfigNative.TryChangeDisplayMode(
-                    gdiName,
-                    profile.Width,
-                    profile.Height,
-                    profile.RefreshHz,
-                    out var changeError))
+            Thread.Sleep(200);
+
+            if (!DisplayConfigNative.TryQuery(
+                    DisplayConfigNative.QdcOnlyActivePaths,
+                    out var finalPaths,
+                    out var finalModes,
+                    out var finalQueryError) ||
+                !TryBuildFinalConfig(finalPaths, finalModes, applied, out var finalPathArray, out var finalModeArray))
             {
-                error = "DisplayModeUnsupported";
-                AppLogger.Warn(
-                    $"Failed to set {profile.Width}x{profile.Height}@{profile.RefreshHz} on '{match.DisplayName}' ({changeError}).");
+                error = "ProfileApplyFailed";
+                AppLogger.Warn($"Failed to build the final display configuration ({finalQueryError}).");
                 return false;
             }
 
-            Thread.Sleep(150);
-
-            EnsureOnlyTargetActive(match);
-
-            if (profile.HdrEnabled.HasValue)
+            if (!DisplayConfigNative.TrySet(finalPathArray, finalModeArray, out var finalError))
             {
-                ApplyHdr(match, profile.HdrEnabled.Value);
+                error = "ProfileApplyFailed";
+                AppLogger.Warn($"Failed to apply the final display configuration ({finalError}).");
+                return false;
             }
 
-            AppLogger.Info(
-                $"Applied monitor profile '{profile.Name}': {match.DisplayName} {profile.Width}x{profile.Height}@{profile.RefreshHz}.");
+            foreach (var plan in applied)
+            {
+                if (plan.Config.HdrEnabled.HasValue)
+                {
+                    ApplyHdr(plan.Monitor, plan.Config.HdrEnabled.Value);
+                }
+            }
+
+            var summary = string.Join(
+                ", ",
+                applied.Select(plan =>
+                    $"{plan.Monitor.DisplayName} {plan.Config.Width}x{plan.Config.Height}@{plan.Config.RefreshHz}{(plan.IsPrimary ? " (primary)" : string.Empty)}"));
+            AppLogger.Info($"Applied display profile '{profile.Name}': {summary}.");
             return true;
         }
         catch (Exception ex)
@@ -295,30 +498,141 @@ public static class MonitorDisplayService
         }
     }
 
-    private static bool TryApplySingleTarget(
+    private static bool TryBuildProvisionalConfig(
+        DisplayConfigNative.PathInfo[] paths,
+        DisplayConfigNative.ModeInfo[] modes,
+        List<TargetPlan> plans,
+        out DisplayConfigNative.PathInfo[] pathArray,
+        out DisplayConfigNative.ModeInfo[] modeArray)
+    {
+        var builtPaths = new List<DisplayConfigNative.PathInfo>();
+        var builtModes = new List<DisplayConfigNative.ModeInfo>();
+        var cursor = 0;
+
+        foreach (var plan in plans)
+        {
+            if (!TryFindTargetPath(
+                    paths,
+                    plan.Monitor.AdapterLow,
+                    plan.Monitor.AdapterHigh,
+                    plan.Monitor.TargetId,
+                    out var path))
+            {
+                continue;
+            }
+
+            if (!TryBuildTargetMode(path, modes, cursor, out var sourceMode, out var targetMode, out var modeError))
+            {
+                AppLogger.Warn(
+                    $"Failed to build a mode for '{plan.Monitor.DisplayName}' ({modeError}).");
+
+                if (plan.IsPrimary)
+                {
+                    pathArray = Array.Empty<DisplayConfigNative.PathInfo>();
+                    modeArray = Array.Empty<DisplayConfigNative.ModeInfo>();
+                    return false;
+                }
+
+                continue;
+            }
+
+            path.Flags = DisplayConfigNative.PathActive;
+            path.SourceInfo.StatusFlags = DisplayConfigNative.PathActive;
+            path.TargetInfo.StatusFlags = DisplayConfigNative.PathActive;
+            path.SourceInfo.ModeInfoIdx = (uint)builtModes.Count;
+            builtModes.Add(sourceMode);
+            path.TargetInfo.ModeInfoIdx = (uint)builtModes.Count;
+            builtModes.Add(targetMode);
+            builtPaths.Add(path);
+
+            cursor += (int)sourceMode.SourceMode.Width;
+        }
+
+        pathArray = builtPaths.ToArray();
+        modeArray = builtModes.ToArray();
+        return pathArray.Length > 0;
+    }
+
+    private static bool TryBuildFinalConfig(
+        DisplayConfigNative.PathInfo[] paths,
+        DisplayConfigNative.ModeInfo[] modes,
+        List<TargetPlan> plans,
+        out DisplayConfigNative.PathInfo[] pathArray,
+        out DisplayConfigNative.ModeInfo[] modeArray)
+    {
+        var builtPaths = new List<DisplayConfigNative.PathInfo>();
+        var builtModes = new List<DisplayConfigNative.ModeInfo>();
+
+        foreach (var plan in plans)
+        {
+            if (!TryFindTargetPath(
+                    paths,
+                    plan.Monitor.AdapterLow,
+                    plan.Monitor.AdapterHigh,
+                    plan.Monitor.TargetId,
+                    out var path) ||
+                path.SourceInfo.ModeInfoIdx == DisplayConfigNative.ModeIdxInvalid ||
+                path.TargetInfo.ModeInfoIdx == DisplayConfigNative.ModeIdxInvalid ||
+                path.SourceInfo.ModeInfoIdx >= modes.Length ||
+                path.TargetInfo.ModeInfoIdx >= modes.Length)
+            {
+                if (plan.IsPrimary)
+                {
+                    pathArray = Array.Empty<DisplayConfigNative.PathInfo>();
+                    modeArray = Array.Empty<DisplayConfigNative.ModeInfo>();
+                    return false;
+                }
+
+                continue;
+            }
+
+            var sourceMode = modes[(int)path.SourceInfo.ModeInfoIdx];
+            var targetMode = modes[(int)path.TargetInfo.ModeInfoIdx];
+            sourceMode.SourceMode.Position = new DisplayConfigNative.PointL
+            {
+                X = plan.IsPrimary ? 0 : plan.X,
+                Y = plan.IsPrimary ? 0 : plan.Y,
+            };
+
+            path.Flags = DisplayConfigNative.PathActive;
+            path.SourceInfo.StatusFlags = DisplayConfigNative.PathActive;
+            path.TargetInfo.StatusFlags = DisplayConfigNative.PathActive;
+            path.SourceInfo.ModeInfoIdx = (uint)builtModes.Count;
+            builtModes.Add(sourceMode);
+            path.TargetInfo.ModeInfoIdx = (uint)builtModes.Count;
+            builtModes.Add(targetMode);
+            builtPaths.Add(path);
+        }
+
+        pathArray = builtPaths.ToArray();
+        modeArray = builtModes.ToArray();
+        return pathArray.Length > 0;
+    }
+
+    private static bool TryBuildTargetMode(
         DisplayConfigNative.PathInfo path,
-        DisplayConfigNative.ModeInfo[] currentModes,
+        DisplayConfigNative.ModeInfo[] modes,
+        int x,
+        out DisplayConfigNative.ModeInfo sourceMode,
+        out DisplayConfigNative.ModeInfo targetMode,
         out string? error)
     {
         error = null;
 
-        DisplayConfigNative.ModeInfo sourceMode;
-        DisplayConfigNative.ModeInfo targetMode;
-
         var hasSourceMode =
             path.SourceInfo.ModeInfoIdx != DisplayConfigNative.ModeIdxInvalid &&
-            path.SourceInfo.ModeInfoIdx < currentModes.Length &&
-            currentModes[(int)path.SourceInfo.ModeInfoIdx].InfoType == DisplayConfigNative.ModeInfoTypeSource;
+            path.SourceInfo.ModeInfoIdx < modes.Length &&
+            modes[(int)path.SourceInfo.ModeInfoIdx].InfoType == DisplayConfigNative.ModeInfoTypeSource;
 
         var hasTargetMode =
             path.TargetInfo.ModeInfoIdx != DisplayConfigNative.ModeIdxInvalid &&
-            path.TargetInfo.ModeInfoIdx < currentModes.Length &&
-            currentModes[(int)path.TargetInfo.ModeInfoIdx].InfoType == DisplayConfigNative.ModeInfoTypeTarget;
+            path.TargetInfo.ModeInfoIdx < modes.Length &&
+            modes[(int)path.TargetInfo.ModeInfoIdx].InfoType == DisplayConfigNative.ModeInfoTypeTarget;
 
         if (hasSourceMode && hasTargetMode)
         {
-            sourceMode = currentModes[(int)path.SourceInfo.ModeInfoIdx];
-            targetMode = currentModes[(int)path.TargetInfo.ModeInfoIdx];
+            sourceMode = modes[(int)path.SourceInfo.ModeInfoIdx];
+            targetMode = modes[(int)path.TargetInfo.ModeInfoIdx];
         }
         else
         {
@@ -328,6 +642,8 @@ public static class MonitorDisplayService
 
             if (preferred is null)
             {
+                sourceMode = default;
+                targetMode = default;
                 error = "preferred mode unavailable";
                 return false;
             }
@@ -355,68 +671,77 @@ public static class MonitorDisplayService
             };
         }
 
-        sourceMode.SourceMode.Position = new DisplayConfigNative.PointL { X = 0, Y = 0 };
-
-        path.Flags = DisplayConfigNative.PathActive;
-        path.SourceInfo.ModeInfoIdx = 0;
-        path.TargetInfo.ModeInfoIdx = 1;
-        path.SourceInfo.StatusFlags = DisplayConfigNative.PathActive;
-        path.TargetInfo.StatusFlags = DisplayConfigNative.PathActive;
-
-        if (!DisplayConfigNative.TrySet(
-                new[] { path },
-                new[] { sourceMode, targetMode },
-                out var setError))
-        {
-            error = $"SetDisplayConfig failed ({setError})";
-            return false;
-        }
-
+        sourceMode.SourceMode.Position = new DisplayConfigNative.PointL { X = x, Y = 0 };
         return true;
     }
 
-    private static void EnsureOnlyTargetActive(MonitorOption target)
+    private static bool HasOverlap(List<TargetPlan> plans)
     {
-        if (!DisplayConfigNative.TryQuery(
-                DisplayConfigNative.QdcOnlyActivePaths,
-                out var paths,
-                out var modes,
-                out var error))
+        for (var i = 0; i < plans.Count; i++)
         {
-            AppLogger.Warn($"Failed to verify the display configuration ({error}).");
-            return;
+            for (var j = i + 1; j < plans.Count; j++)
+            {
+                if (RectanglesOverlap(plans[i], plans[j]))
+                {
+                    return true;
+                }
+            }
         }
 
-        for (var i = 0; i < paths.Length; i++)
+        return false;
+    }
+
+    private static bool RectanglesOverlap(TargetPlan left, TargetPlan right)
+    {
+        var leftRight = (long)left.X + left.Config.Width;
+        var rightRight = (long)right.X + right.Config.Width;
+        var leftBottom = (long)left.Y + left.Config.Height;
+        var rightBottom = (long)right.Y + right.Config.Height;
+
+        return left.X < rightRight &&
+               right.X < leftRight &&
+               left.Y < rightBottom &&
+               right.Y < leftBottom;
+    }
+
+    private static DisplayConfigNative.ModeInfo? FindMode(
+        uint index,
+        DisplayConfigNative.ModeInfo[] modes,
+        uint infoType)
+    {
+        if (index == DisplayConfigNative.ModeIdxInvalid || index >= modes.Length)
         {
-            var path = paths[i];
-            if (path.TargetInfo.AdapterId.LowPart != target.AdapterLow ||
-                path.TargetInfo.AdapterId.HighPart != target.AdapterHigh ||
-                path.TargetInfo.Id != target.TargetId)
-            {
-                continue;
-            }
-
-            if (path.SourceInfo.ModeInfoIdx == DisplayConfigNative.ModeIdxInvalid ||
-                path.TargetInfo.ModeInfoIdx == DisplayConfigNative.ModeIdxInvalid ||
-                path.SourceInfo.ModeInfoIdx >= modes.Length ||
-                path.TargetInfo.ModeInfoIdx >= modes.Length)
-            {
-                return;
-            }
-
-            var sourceMode = modes[(int)path.SourceInfo.ModeInfoIdx];
-            var targetMode = modes[(int)path.TargetInfo.ModeInfoIdx];
-            sourceMode.SourceMode.Position = new DisplayConfigNative.PointL { X = 0, Y = 0 };
-
-            path.Flags = DisplayConfigNative.PathActive;
-            path.SourceInfo.ModeInfoIdx = 0;
-            path.TargetInfo.ModeInfoIdx = 1;
-            path.SourceInfo.StatusFlags = DisplayConfigNative.PathActive;
-
-            DisplayConfigNative.TrySet(new[] { path }, new[] { sourceMode, targetMode }, out _);
-            return;
+            return null;
         }
+
+        var mode = modes[(int)index];
+        return mode.InfoType == infoType ? mode : null;
+    }
+
+    private static DisplayMonitorModel CreateIdentity(
+        DisplayConfigNative.Luid adapterId,
+        uint targetId,
+        DisplayConfigNative.TargetDeviceName? targetName,
+        DisplayConfigNative.HdrState? hdr)
+    {
+        var identity = new DisplayMonitorModel
+        {
+            EdidManufactureId = targetName?.EdidManufactureId ?? 0,
+            EdidProductCodeId = targetName?.EdidProductCodeId ?? 0,
+            DevicePath = targetName?.MonitorDevicePath ?? string.Empty,
+            FriendlyName = targetName?.MonitorFriendlyDeviceName ?? string.Empty,
+            OutputTechnology = targetName?.OutputTechnology ?? 0,
+        };
+
+        if (hdr is not null)
+        {
+            identity.HdrSupported = hdr.Value.Supported;
+            identity.HdrEnabled = hdr.Value.Enabled;
+            identity.HdrActive = hdr.Value.Active;
+            identity.HdrLegacy = hdr.Value.Legacy;
+        }
+
+        return identity;
     }
 
     private static void ApplyHdr(MonitorOption target, bool enabled)
@@ -564,6 +889,24 @@ public static class MonitorDisplayService
         0x80000000 => "Internal",
         _ => string.Empty,
     };
+
+    private sealed class TargetPlan
+    {
+        public TargetPlan(MonitorConfigFile config, MonitorOption monitor, int x, int y, bool isPrimary)
+        {
+            Config = config;
+            Monitor = monitor;
+            X = x;
+            Y = y;
+            IsPrimary = isPrimary;
+        }
+
+        public MonitorConfigFile Config { get; }
+        public MonitorOption Monitor { get; }
+        public int X { get; set; }
+        public int Y { get; set; }
+        public bool IsPrimary { get; set; }
+    }
 
     private sealed class MonitorBuilder
     {

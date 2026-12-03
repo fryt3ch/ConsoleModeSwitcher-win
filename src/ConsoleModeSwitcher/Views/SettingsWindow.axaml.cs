@@ -49,6 +49,7 @@ public sealed partial class SettingsWindow : Window
     private bool _editorDirty;
     private bool _suppressEditorEvents;
     private bool _refreshingMonitors;
+    private bool _layoutInitialized;
     private List<MonitorOption> _monitors = new();
 
     private const string NoAudioDeviceId = "";
@@ -111,7 +112,7 @@ public sealed partial class SettingsWindow : Window
         TVAutoOffCheck.Click += (_, _) => QueueAutoSave();
 
         ProfileNameBox.TextChanged += (_, _) => MarkEditorDirty();
-        HdrCheck.Click += (_, _) => MarkEditorDirty();
+        LayoutEditor.Changed += (_, _) => MarkEditorDirty();
 
         GracePeriodBox.ValueChanged += (_, _) => QueueAutoSave();
         WinHoldBox.ValueChanged += (_, _) => QueueAutoSave();
@@ -578,14 +579,12 @@ public sealed partial class SettingsWindow : Window
             }
 
             _monitors = monitors.ToList();
-            ApplyMonitorOptionsToCombo();
+            LayoutEditor.SetMonitors(_monitors);
 
-            if (MonitorCombo.SelectedItem is null &&
-                _editingId is null &&
-                string.IsNullOrWhiteSpace(ProfileNameBox.Text) &&
-                ProfilesList.SelectedItem is null)
+            if (!_layoutInitialized && _monitors.Count > 0)
             {
-                ClearEditor();
+                _layoutInitialized = true;
+                LayoutEditor.LoadCurrent();
             }
         }
         catch (Exception ex)
@@ -596,44 +595,6 @@ public sealed partial class SettingsWindow : Window
         {
             _refreshingMonitors = false;
         }
-    }
-
-    private void ApplyMonitorOptionsToCombo()
-    {
-        var selected = MonitorCombo.SelectedItem as MonitorOption;
-
-        _suppressEditorEvents = true;
-        try
-        {
-            MonitorCombo.ItemsSource = _monitors;
-
-            if (selected is not null)
-            {
-                MonitorCombo.SelectedItem = _monitors.FirstOrDefault(monitor =>
-                    MonitorDisplayService.IsSameMonitor(selected.Identity, monitor)) ??
-                    _monitors.FirstOrDefault();
-            }
-        }
-        finally
-        {
-            _suppressEditorEvents = false;
-        }
-
-        if (selected is not null)
-        {
-            _suppressEditorEvents = true;
-            try
-            {
-                RebuildResolutionOptions(selected);
-                RebuildRefreshOptions();
-            }
-            finally
-            {
-                _suppressEditorEvents = false;
-            }
-        }
-
-        UpdateProfileActions();
     }
 
     private async Task RefreshAudioDevicesAsync()
@@ -834,14 +795,9 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        var monitor = _monitors.FirstOrDefault(candidate =>
-            MonitorDisplayService.IsSameMonitor(profile.Monitor, candidate));
-
         _suppressEditorEvents = true;
         try
         {
-            MonitorCombo.SelectedItem = monitor;
-
             var name = profile.Name;
             if (asCopy)
             {
@@ -849,16 +805,7 @@ public sealed partial class SettingsWindow : Window
             }
 
             ProfileNameBox.Text = name;
-
-            if (monitor is not null)
-            {
-                RebuildResolutionOptions(monitor, profile.Width, profile.Height);
-                RebuildRefreshOptions(profile.Width, profile.Height, profile.RefreshHz);
-            }
-
-            HdrCheck.IsChecked = profile.HdrEnabled == true;
-            HdrCheck.IsEnabled = monitor?.HdrSupported == true;
-
+            LayoutEditor.LoadProfile(profile);
             BuildAudioLists(
                 _audioDevices,
                 profile.AudioDevice?.Id,
@@ -872,6 +819,7 @@ public sealed partial class SettingsWindow : Window
 
         _editingId = asCopy ? null : id;
         _editorDirty = asCopy;
+        _layoutInitialized = true;
 
         if (asCopy)
         {
@@ -889,23 +837,7 @@ public sealed partial class SettingsWindow : Window
         try
         {
             ProfileNameBox.Text = string.Empty;
-            HdrCheck.IsChecked = false;
-            HdrCheck.IsEnabled = false;
-
-            var monitor = _monitors.FirstOrDefault(candidate => candidate.IsActive) ?? _monitors.FirstOrDefault();
-            MonitorCombo.SelectedItem = monitor;
-
-            if (monitor is not null)
-            {
-                RebuildResolutionOptions(monitor);
-                RebuildRefreshOptions();
-            }
-            else
-            {
-                ResolutionCombo.ItemsSource = null;
-                RefreshCombo.ItemsSource = null;
-            }
-
+            LayoutEditor.LoadCurrent();
             BuildAudioLists(_audioDevices, null, null);
         }
         finally
@@ -915,129 +847,13 @@ public sealed partial class SettingsWindow : Window
 
         _editingId = null;
         _editorDirty = false;
+        _layoutInitialized = _monitors.Count > 0;
 
         _suppressProfileSelection = true;
         ProfilesList.SelectedItem = null;
         _suppressProfileSelection = false;
 
         UpdateProfileActions();
-    }
-
-    private void RebuildResolutionOptions(
-        MonitorOption monitor,
-        uint? preferredWidth = null,
-        uint? preferredHeight = null)
-    {
-        var current = ResolutionCombo.SelectedItem as DisplayModeOption;
-        var width = preferredWidth ?? current?.Width;
-        var height = preferredHeight ?? current?.Height;
-
-        var resolutions = monitor.Modes
-            .GroupBy(mode => (mode.Width, mode.Height))
-            .Select(group => group.First())
-            .ToList();
-
-        ResolutionCombo.ItemsSource = resolutions;
-
-        var match = width.HasValue && height.HasValue
-            ? resolutions.FirstOrDefault(mode => mode.Width == width && mode.Height == height)
-            : null;
-
-        ResolutionCombo.SelectedItem = match ?? resolutions.FirstOrDefault();
-    }
-
-    private void RebuildRefreshOptions(
-        uint? width = null,
-        uint? height = null,
-        uint? preferredRefresh = null)
-    {
-        var monitor = MonitorCombo.SelectedItem as MonitorOption;
-        if (monitor is null)
-        {
-            RefreshCombo.ItemsSource = null;
-            return;
-        }
-
-        var resolution = ResolutionCombo.SelectedItem as DisplayModeOption;
-        width ??= resolution?.Width;
-        height ??= resolution?.Height;
-
-        if (!width.HasValue || !height.HasValue)
-        {
-            RefreshCombo.ItemsSource = null;
-            return;
-        }
-
-        var current = preferredRefresh ?? (RefreshCombo.SelectedItem as DisplayModeOption)?.RefreshHz;
-
-        var refreshes = monitor.Modes
-            .Where(mode => mode.Width == width && mode.Height == height)
-            .OrderByDescending(mode => mode.RefreshHz)
-            .ToList();
-
-        RefreshCombo.ItemsSource = refreshes;
-
-        var match = current.HasValue
-            ? refreshes.FirstOrDefault(mode => mode.RefreshHz == current)
-            : null;
-
-        RefreshCombo.SelectedItem = match ?? refreshes.FirstOrDefault();
-    }
-
-    private void MonitorCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_suppressEditorEvents || MonitorCombo.SelectedItem is not MonitorOption monitor)
-        {
-            return;
-        }
-
-        _suppressEditorEvents = true;
-        try
-        {
-            RebuildResolutionOptions(monitor);
-            RebuildRefreshOptions();
-            HdrCheck.IsEnabled = monitor.HdrSupported;
-            if (!monitor.HdrSupported)
-            {
-                HdrCheck.IsChecked = false;
-            }
-        }
-        finally
-        {
-            _suppressEditorEvents = false;
-        }
-
-        MarkEditorDirty();
-    }
-
-    private void ResolutionCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_suppressEditorEvents)
-        {
-            return;
-        }
-
-        _suppressEditorEvents = true;
-        try
-        {
-            RebuildRefreshOptions();
-        }
-        finally
-        {
-            _suppressEditorEvents = false;
-        }
-
-        MarkEditorDirty();
-    }
-
-    private void RefreshCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_suppressEditorEvents)
-        {
-            return;
-        }
-
-        MarkEditorDirty();
     }
 
     private string BuildCopyName(string name)
@@ -1060,26 +876,15 @@ public sealed partial class SettingsWindow : Window
         profile = new MonitorProfileFile();
         error = string.Empty;
 
-        if (MonitorCombo.SelectedItem is not MonitorOption monitor)
+        if (!LayoutEditor.TryBuild(out var monitors, out var layoutError))
         {
-            error = Localizer.Get("SelectMonitor");
+            error = layoutError;
             return false;
         }
 
-        if (ResolutionCombo.SelectedItem is not DisplayModeOption resolution ||
-            RefreshCombo.SelectedItem is not DisplayModeOption refresh)
-        {
-            error = Localizer.Get("SelectMode");
-            return false;
-        }
-
-        profile.Version = 2;
+        profile.Version = 3;
         profile.Name = ProfileNameBox.Text?.Trim() ?? string.Empty;
-        profile.Monitor = monitor.Identity;
-        profile.Width = resolution.Width;
-        profile.Height = resolution.Height;
-        profile.RefreshHz = refresh.RefreshHz;
-        profile.HdrEnabled = HdrCheck.IsChecked == true;
+        profile.Monitors = monitors;
 
         var audioTarget = AudioOutputCombo.SelectedItem as AudioDeviceOption;
         if (audioTarget is null || string.Equals(audioTarget.Id, NoAudioDeviceId, StringComparison.Ordinal))

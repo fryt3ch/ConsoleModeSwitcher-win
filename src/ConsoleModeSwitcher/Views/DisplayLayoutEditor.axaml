@@ -1,0 +1,79 @@
+<UserControl
+    x:Class="ConsoleModeSwitcher.Views.DisplayLayoutEditor"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:ConsoleModeSwitcher.Localization"
+    xmlns:models="using:ConsoleModeSwitcher.Models">
+
+    <StackPanel Spacing="10">
+
+        <Border Classes="inset" Height="240" Padding="0" ClipToBounds="True">
+            <Canvas x:Name="LayoutCanvas" Background="Transparent"
+                    SizeChanged="LayoutCanvas_SizeChanged" />
+        </Border>
+
+        <TextBlock Text="{Binding [LayoutHint], Source={x:Static loc:Localizer.Instance}}"
+                   Classes="hint" />
+
+        <ItemsControl x:Name="MonitorChips">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:LayoutMonitorItem">
+                    <Border Classes="inset" Padding="8,4" Margin="0,0,8,8"
+                            PointerPressed="Chip_PointerPressed">
+                        <CheckBox IsChecked="{Binding Enabled}" Content="{Binding DisplayName}" />
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border x:Name="SelectionPanel" Classes="inset" IsVisible="False">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="SelectedName" FontWeight="SemiBold" />
+
+                <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding [ResolutionLabel], Source={x:Static loc:Localizer.Instance}}"
+                                   Classes="fieldLabel" />
+                        <ComboBox x:Name="ResolutionCombo" HorizontalAlignment="Stretch"
+                                  SelectionChanged="ResolutionCombo_SelectionChanged">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:DisplayModeOption">
+                                    <TextBlock Text="{Binding ResolutionText}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="{Binding [RefreshLabel], Source={x:Static loc:Localizer.Instance}}"
+                                   Classes="fieldLabel" />
+                        <ComboBox x:Name="RefreshCombo" HorizontalAlignment="Stretch"
+                                  SelectionChanged="RefreshCombo_SelectionChanged">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:DisplayModeOption">
+                                    <TextBlock Text="{Binding RefreshText}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12"
+                                VerticalAlignment="Bottom" Margin="0,0,0,4">
+                        <CheckBox x:Name="HdrCheck" Content="HDR"
+                                  Click="HdrCheck_Click" />
+                        <Button x:Name="PrimaryButton"
+                                Content="{Binding [MakePrimary], Source={x:Static loc:Localizer.Instance}}"
+                                Click="PrimaryButton_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="SelectionHint" Classes="hint" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

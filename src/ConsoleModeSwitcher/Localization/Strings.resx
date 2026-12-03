@@ -134,7 +134,7 @@
 
   <data name="TabProfiles" xml:space="preserve"><value>Profiles</value></data>
   <data name="ProfilesTitle" xml:space="preserve"><value>Display profiles</value></data>
-  <data name="ProfilesDescription" xml:space="preserve"><value>Choose a display, resolution and refresh rate. Other displays are turned off in Console Mode.</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Arrange displays by dragging, set a primary display and per-display modes. Displays not enabled in the profile are turned off.</value></data>
   <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Profiles are stored in %APPDATA%\ConsoleModeSwitcher\profiles. Hover over a profile to see its parameters.</value></data>
   <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Profile name</value></data>
   <data name="CreateFromCurrent" xml:space="preserve"><value>Create new</value></data>
@@ -244,4 +244,12 @@
   <data name="ProfileTooltipAudio" xml:space="preserve"><value>Audio: {0}</value></data>
   <data name="ProfileTooltipAudioOff" xml:space="preserve"><value>Audio: do not change</value></data>
   <data name="ProfileTooltipAudioSkip" xml:space="preserve"><value>Don't switch if active: {0}</value></data>
+
+  <data name="LayoutHint" xml:space="preserve"><value>Drag displays to arrange them. They snap to the edges of other displays; overlapping is not allowed. The primary display stays at the origin — move the others around it, or make another display primary.</value></data>
+  <data name="MakePrimary" xml:space="preserve"><value>Make primary</value></data>
+  <data name="PrimaryRequired" xml:space="preserve"><value>Select exactly one primary display.</value></data>
+  <data name="NoEnabledDisplays" xml:space="preserve"><value>Enable at least one display.</value></data>
+  <data name="LayoutOverlap" xml:space="preserve"><value>Displays overlap. Arrange them so they do not overlap.</value></data>
+  <data name="DisplayNotConnected" xml:space="preserve"><value>The display is not connected.</value></data>
+  <data name="LayoutDisconnected" xml:space="preserve"><value>Displays must form one connected arrangement. Move them so their edges touch.</value></data>
 </root>

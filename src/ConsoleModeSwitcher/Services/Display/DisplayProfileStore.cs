@@ -421,6 +421,14 @@ public static class DisplayProfileStore
             return false;
         }
 
+        NormalizeMonitorProfile(draft);
+
+        if (draft.Monitors.Count == 0 || !draft.Monitors.Any(monitor => monitor.Enabled))
+        {
+            errorKey = "NoEnabledDisplays";
+            return false;
+        }
+
         try
         {
             EnsureDirectory();
@@ -572,8 +580,7 @@ public static class DisplayProfileStore
         try
         {
             if (TryReadMonitorFile(entry.Path, out var monitorProfile, out _) &&
-                monitorProfile is not null &&
-                monitorProfile.Width > 0)
+                monitorProfile is { Monitors.Count: > 0 })
             {
                 monitorProfile.Name = newName;
                 WriteMonitorProfileFile(entry.Path, monitorProfile);
@@ -685,8 +692,7 @@ public static class DisplayProfileStore
 
             string summary;
             if (TryReadMonitorFile(file, out var monitorProfile, out _) &&
-                monitorProfile is not null &&
-                monitorProfile.Width > 0)
+                monitorProfile is { Monitors.Count: > 0 })
             {
                 summary = FormatMonitorSummary(monitorProfile);
             }
@@ -888,13 +894,57 @@ public static class DisplayProfileStore
         try
         {
             var json = File.ReadAllText(path);
-            profile = JsonSerializer.Deserialize(json, AppJsonContext.Default.MonitorProfileFile);
+            var isCurrent = false;
+
+            using (var document = JsonDocument.Parse(json))
+            {
+                isCurrent = document.RootElement.TryGetProperty("monitors", out var monitors) &&
+                            monitors.ValueKind == JsonValueKind.Array;
+            }
+
+            if (isCurrent)
+            {
+                profile = JsonSerializer.Deserialize(json, AppJsonContext.Default.MonitorProfileFile);
+            }
+            else
+            {
+                var legacy = JsonSerializer.Deserialize(json, AppJsonContext.Default.LegacyMonitorProfileFile);
+                if (legacy is not null)
+                {
+                    profile = new MonitorProfileFile
+                    {
+                        Version = 3,
+                        Name = legacy.Name,
+                        CreatedUtc = legacy.CreatedUtc,
+                        AudioDevice = legacy.AudioDevice,
+                        AudioBlacklist = legacy.AudioBlacklist ?? new List<AudioEndpointRef>(),
+                    };
+
+                    if (legacy.Width >= 640 && legacy.Height >= 480 && legacy.RefreshHz > 0)
+                    {
+                        profile.Monitors.Add(new MonitorConfigFile
+                        {
+                            Monitor = legacy.Monitor,
+                            Width = legacy.Width,
+                            Height = legacy.Height,
+                            RefreshHz = legacy.RefreshHz,
+                            X = 0,
+                            Y = 0,
+                            Primary = true,
+                            Enabled = true,
+                            HdrEnabled = legacy.HdrEnabled,
+                        });
+                    }
+                }
+            }
+
             if (profile is null)
             {
                 errorKey = "ProfileReadFailed";
                 return false;
             }
 
+            NormalizeMonitorProfile(profile);
             return true;
         }
         catch (Exception ex)
@@ -902,6 +952,30 @@ public static class DisplayProfileStore
             AppLogger.Error($"Failed to read display profile '{path}'", ex);
             errorKey = "ProfileReadFailed";
             return false;
+        }
+    }
+
+    private static void NormalizeMonitorProfile(MonitorProfileFile profile)
+    {
+        profile.Monitors ??= new List<MonitorConfigFile>();
+        if (profile.Monitors.Count == 0)
+        {
+            return;
+        }
+
+        var enabled = profile.Monitors.Where(monitor => monitor.Enabled).ToList();
+        var primary = profile.Monitors.FirstOrDefault(monitor => monitor.Primary && monitor.Enabled) ??
+                      enabled.FirstOrDefault() ??
+                      profile.Monitors[0];
+
+        var offsetX = primary.X;
+        var offsetY = primary.Y;
+
+        foreach (var monitor in profile.Monitors)
+        {
+            monitor.Primary = ReferenceEquals(monitor, primary);
+            monitor.X -= offsetX;
+            monitor.Y -= offsetY;
         }
     }
 
@@ -950,45 +1024,81 @@ public static class DisplayProfileStore
 
         foreach (var entry in GetEntries())
         {
-            if (string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase) ||
-                !IsLegacyFile(entry.Path))
+            if (string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            if (!TryReadFile(entry.Path, out var legacy, out _) || legacy is null)
+            if (IsLegacyFile(entry.Path))
             {
+                if (!TryReadFile(entry.Path, out var legacy, out _) || legacy is null)
+                {
+                    continue;
+                }
+
+                var converted = TryConvertLegacy(legacy);
+                if (converted is null)
+                {
+                    AppLogger.Warn($"Could not migrate legacy display profile '{entry.Name}'.");
+                    continue;
+                }
+
+                try
+                {
+                    BackupLegacy(entry.Path);
+                    converted.Name = entry.Name;
+                    converted.CreatedUtc = legacy.CreatedUtc;
+                    WriteMonitorProfileFile(entry.Path, converted);
+                    migrated++;
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error($"Failed to migrate legacy display profile '{entry.Name}'", ex);
+                }
+
                 continue;
             }
 
-            var converted = TryConvertLegacy(legacy);
-            if (converted is null)
+            if (IsVersionTwoFile(entry.Path))
             {
-                AppLogger.Warn($"Could not migrate legacy display profile '{entry.Name}'.");
-                continue;
-            }
-
-            try
-            {
-                BackupLegacy(entry.Path);
-                converted.Name = entry.Name;
-                converted.CreatedUtc = legacy.CreatedUtc;
-                WriteMonitorProfileFile(entry.Path, converted);
-                migrated++;
-            }
-            catch (Exception ex)
-            {
-                AppLogger.Error($"Failed to migrate legacy display profile '{entry.Name}'", ex);
+                try
+                {
+                    if (TryReadMonitorFile(entry.Path, out var profile, out _) &&
+                        profile is { Monitors.Count: > 0 })
+                    {
+                        profile.Name = entry.Name;
+                        WriteMonitorProfileFile(entry.Path, profile);
+                        migrated++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error($"Failed to upgrade display profile '{entry.Name}'", ex);
+                }
             }
         }
 
         if (migrated > 0)
         {
             InvalidateSummaryCache();
-            AppLogger.Info($"Migrated {migrated} legacy display profile(s) to the simplified format.");
+            AppLogger.Info($"Migrated {migrated} display profile(s) to the multi-display format.");
         }
 
         return migrated;
+    }
+
+    private static bool IsVersionTwoFile(string path)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            return !document.RootElement.TryGetProperty("monitors", out _) &&
+                   document.RootElement.TryGetProperty("monitor", out _);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static MonitorProfileFile? TryConvertLegacy(DisplayProfileFile legacy)
@@ -998,66 +1108,80 @@ public static class DisplayProfileStore
             return null;
         }
 
-        var path = legacy.Paths.FirstOrDefault(candidate => IsPrimaryPath(legacy, candidate)) ??
-                   legacy.Paths[0];
+        var configs = new List<MonitorConfigFile>();
 
-        var sourceMode = FindMode(
-            legacy,
-            path.SourceModeIndex,
-            path.SourceId,
-            DisplayConfigNative.ModeInfoTypeSource);
-        var targetMode = FindMode(
-            legacy,
-            path.TargetModeIndex,
-            path.TargetId,
-            DisplayConfigNative.ModeInfoTypeTarget);
-
-        var width = sourceMode?.Source?.Width ?? targetMode?.Target?.ActiveWidth ?? 0;
-        var height = sourceMode?.Source?.Height ?? targetMode?.Target?.ActiveHeight ?? 0;
-
-        uint refresh;
-        if (targetMode?.Target is { VSyncDenominator: > 0 } target)
+        foreach (var path in legacy.Paths)
         {
-            refresh = (uint)Math.Round(
-                (double)target.VSyncNumerator / target.VSyncDenominator);
-        }
-        else if (path.RefreshDenominator != 0)
-        {
-            refresh = (uint)Math.Round((double)path.RefreshNumerator / path.RefreshDenominator);
-        }
-        else
-        {
-            refresh = 0;
+            if (!path.TargetAvailable)
+            {
+                continue;
+            }
+
+            var sourceMode = FindMode(
+                legacy,
+                path.SourceModeIndex,
+                path.SourceId,
+                DisplayConfigNative.ModeInfoTypeSource);
+            var targetMode = FindMode(
+                legacy,
+                path.TargetModeIndex,
+                path.TargetId,
+                DisplayConfigNative.ModeInfoTypeTarget);
+
+            var width = sourceMode?.Source?.Width ?? targetMode?.Target?.ActiveWidth ?? 0;
+            var height = sourceMode?.Source?.Height ?? targetMode?.Target?.ActiveHeight ?? 0;
+
+            uint refresh;
+            if (targetMode?.Target is { VSyncDenominator: > 0 } target)
+            {
+                refresh = (uint)Math.Round(
+                    (double)target.VSyncNumerator / target.VSyncDenominator);
+            }
+            else if (path.RefreshDenominator != 0)
+            {
+                refresh = (uint)Math.Round((double)path.RefreshNumerator / path.RefreshDenominator);
+            }
+            else
+            {
+                refresh = 0;
+            }
+
+            if (width < 640 || height < 480 || refresh == 0)
+            {
+                continue;
+            }
+
+            var monitor = targetMode?.Monitor ?? new DisplayMonitorModel();
+            var position = sourceMode?.Source;
+            var isPrimary = position is { PositionX: 0, PositionY: 0 };
+
+            configs.Add(new MonitorConfigFile
+            {
+                Monitor = monitor,
+                Width = width,
+                Height = height,
+                RefreshHz = refresh,
+                X = position?.PositionX ?? 0,
+                Y = position?.PositionY ?? 0,
+                Primary = isPrimary,
+                Enabled = true,
+                HdrEnabled = monitor.HdrSupported == true ? monitor.HdrEnabled : null,
+            });
         }
 
-        if (width < 640 || height < 480 || refresh == 0)
+        if (configs.Count == 0)
         {
             return null;
         }
 
-        var monitor = targetMode?.Monitor ?? new DisplayMonitorModel();
-        var hdrEnabled = monitor.HdrSupported == true ? monitor.HdrEnabled : null;
-
-        return new MonitorProfileFile
+        var profile = new MonitorProfileFile
         {
-            Version = 2,
-            Monitor = monitor,
-            Width = width,
-            Height = height,
-            RefreshHz = refresh,
-            HdrEnabled = hdrEnabled,
+            Version = 3,
+            Monitors = configs,
         };
-    }
 
-    private static bool IsPrimaryPath(DisplayProfileFile profile, DisplayPathModel path)
-    {
-        var sourceMode = FindMode(
-            profile,
-            path.SourceModeIndex,
-            path.SourceId,
-            DisplayConfigNative.ModeInfoTypeSource);
-
-        return sourceMode?.Source is { PositionX: 0, PositionY: 0 };
+        NormalizeMonitorProfile(profile);
+        return profile;
     }
 
     private static void BackupLegacy(string path)
@@ -1180,32 +1304,51 @@ public static class DisplayProfileStore
     private static string FormatMonitorSummary(MonitorProfileFile profile)
     {
         var builder = new StringBuilder();
+        var monitors = profile.Monitors ?? new List<MonitorConfigFile>();
+        var enabledCount = monitors.Count(monitor => monitor.Enabled);
 
-        var displayName = !string.IsNullOrWhiteSpace(profile.Monitor.FriendlyName)
-            ? profile.Monitor.FriendlyName
-            : !string.IsNullOrWhiteSpace(profile.Monitor.DevicePath)
-                ? profile.Monitor.DevicePath
-                : Localizer.Get("MonitorLabel");
+        builder.AppendLine(Localizer.Format("ProfileTooltipDisplays", enabledCount));
 
-        var connector = OutputTechnologyName(profile.Monitor.OutputTechnology);
-        builder.AppendLine(string.IsNullOrWhiteSpace(connector)
-            ? displayName
-            : Localizer.Format("ProfileTooltipDisplayTitle", displayName, connector));
-        builder.AppendLine("  " + Localizer.Format(
-            "ProfileTooltipMode",
-            profile.Width,
-            profile.Height,
-            profile.RefreshHz.ToString("0.##", Localizer.Instance.Culture)));
-
-        if (profile.Monitor.HdrSupported == true && profile.HdrEnabled.HasValue)
+        foreach (var config in monitors)
         {
-            var hdrState = profile.HdrEnabled.Value
-                ? Localizer.Get("Enabled")
-                : Localizer.Get("Disabled");
-            var hdrKey = profile.Monitor.HdrLegacy == true
-                ? "ProfileTooltipAdvancedColor"
-                : "ProfileTooltipHdr";
-            builder.AppendLine("  " + Localizer.Format(hdrKey, hdrState));
+            var displayName = !string.IsNullOrWhiteSpace(config.Monitor.FriendlyName)
+                ? config.Monitor.FriendlyName
+                : !string.IsNullOrWhiteSpace(config.Monitor.DevicePath)
+                    ? config.Monitor.DevicePath
+                    : Localizer.Get("MonitorLabel");
+
+            var connector = OutputTechnologyName(config.Monitor.OutputTechnology);
+            var title = string.IsNullOrWhiteSpace(connector)
+                ? displayName
+                : Localizer.Format("ProfileTooltipDisplayTitle", displayName, connector);
+
+            if (!config.Enabled)
+            {
+                builder.AppendLine($"{title} — {Localizer.Get("Disabled")}");
+                continue;
+            }
+
+            builder.AppendLine(title);
+            var modeLine = Localizer.Format(
+                "ProfileTooltipMode",
+                config.Width,
+                config.Height,
+                config.RefreshHz.ToString("0.##", Localizer.Instance.Culture));
+            var position = Localizer.Format("ProfileTooltipPosition", config.X, config.Y);
+            builder.AppendLine(config.Primary
+                ? $"  {modeLine}, {position}, {Localizer.Get("ProfileTooltipPrimary")}"
+                : $"  {modeLine}, {position}");
+
+            if (config.Monitor.HdrSupported == true && config.HdrEnabled.HasValue)
+            {
+                var hdrState = config.HdrEnabled.Value
+                    ? Localizer.Get("Enabled")
+                    : Localizer.Get("Disabled");
+                var hdrKey = config.Monitor.HdrLegacy == true
+                    ? "ProfileTooltipAdvancedColor"
+                    : "ProfileTooltipHdr";
+                builder.AppendLine("  " + Localizer.Format(hdrKey, hdrState));
+            }
         }
 
         var audioName = string.IsNullOrWhiteSpace(profile.AudioDevice?.Name)

@@ -134,19 +134,21 @@ to 2560×1440).
 ### Profiles
 
 
-A profile describes a single display: which monitor to use, its resolution and refresh
-rate, and optionally whether HDR should be on. When the profile is applied, that monitor
-becomes the only active display (position 0,0) and all other monitors are turned off.
+A profile describes a set of displays with their resolution, refresh rate, HDR state and
+position in the virtual desktop. Displays are arranged on a canvas by dragging, like in
+Windows display settings. One enabled display must be the **primary** (placed at 0,0);
+displays that are not enabled in the profile are turned off when it is applied.
 
-- **Display** — choose the monitor used in Console Mode.
-- **Resolution / Refresh rate** — picked from the modes supported by that monitor.
-- **HDR** — optional, only available when the monitor supports HDR.
+- **Display layout** — enable the displays you want, drag them to arrange them (they snap
+  to edges and cannot overlap), and choose the primary display.
+- **Resolution / Refresh rate** — configured per selected display.
+- **HDR** — per display, only available when that display supports HDR.
 - **Audio** — audio output to switch to when the profile is applied, or **Do not change**.
   The **blacklist** lists devices that block the switch: if the current default output is
   one of them, the switch is skipped and happens later, as soon as that device disconnects
   (checked while Console Mode is active).
 - **Save** — create a new profile or update the selected one.
-- **New** — start a blank profile.
+- **New** — start from the current Windows layout.
 - **Duplicate** — copy the selected profile into the editor under a new name; press
   **Save** to create it.
 - **Set as Console mode** — use the profile when entering Console Mode. The profile is
@@ -166,9 +168,9 @@ system Desktop profile is hidden from the profile list, created on first launch 
 locked while the app is running, so it cannot be deleted or edited externally; it also
 cannot be renamed. Console Mode is blocked until a Console profile is assigned.
 
-Profiles created by older versions (which stored the full multi-monitor layout) are
-converted automatically to the simplified single-display format on startup. The original
-files are backed up to `profiles/legacy-backup`.
+Profiles created by older versions are upgraded automatically on startup. Old full-layout
+profiles are converted to the multi-display format preserving all their monitors,
+positions and modes; the original files are backed up to `profiles/legacy-backup`.
 
 ### Log
 <img width="1090" height="890" alt="Screenshot 2026-12-01 200436" src="https://github.com/user-attachments/assets/fba8caa1-f459-4668-acd7-ca1399b86a98" />
@@ -189,11 +191,11 @@ Green status messages disappear after 3 seconds; errors stay until the next acti
 
 ## Creating display profiles
 
-1. Open **Settings → Profiles** and press **New** (or select a profile and press
-   **Duplicate**).
-2. Pick the display that should be used in Console Mode.
-3. Pick the resolution and refresh rate.
-4. Optionally enable **HDR**.
+1. Open **Settings → Profiles** and press **New** (starts from the current Windows
+   layout) or select a profile and press **Duplicate**.
+2. Enable the displays that should be used and disable the rest.
+3. Drag displays on the canvas to arrange them; select one and press **Make primary**.
+4. For the selected display choose the resolution, refresh rate and optionally HDR.
 5. Optionally expand **Audio**, choose the output device and blacklist devices that
    should postpone the switch while they are active.
 6. Enter a name and press **Save**.
@@ -205,24 +207,32 @@ does not need to be created or assigned manually.
 HDR is applied after the display layout, best-effort, when the monitor and OS support it
 (Windows 11 uses the modern CCD HDR API, Windows 10 falls back to advanced color).
 
-Each profile file stores only the monitor identity, resolution, refresh rate and HDR
-state, for example:
+Each profile file stores the display layout, per-display modes and audio settings, for
+example:
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "name": "TV [2160p / 120]",
-  "monitor": {
-    "devicePath": "\\\\?\\DISPLAY#TCL9653#...",
-    "friendlyName": "Beyond TV",
-    "edidManufactureId": 42300,
-    "edidProductCodeId": 38451,
-    "outputTechnology": 5
-  },
-  "width": 3840,
-  "height": 2160,
-  "refreshHz": 120,
-  "hdrEnabled": false,
+  "monitors": [
+    {
+      "monitor": {
+        "devicePath": "\\\\?\\DISPLAY#TCL9653#...",
+        "friendlyName": "Beyond TV",
+        "edidManufactureId": 42300,
+        "edidProductCodeId": 38451,
+        "outputTechnology": 5
+      },
+      "width": 3840,
+      "height": 2160,
+      "refreshHz": 120,
+      "x": 0,
+      "y": 0,
+      "primary": true,
+      "enabled": true,
+      "hdrEnabled": false
+    }
+  ],
   "audioDevice": {
     "id": "{0.0.0.00000000}.{700ccf97-6a1c-4de8-b392-a9e4275ff405}",
     "name": "Beyond TV (NVIDIA High Definition Audio)"

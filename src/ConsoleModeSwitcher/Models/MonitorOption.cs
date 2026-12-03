@@ -11,6 +11,9 @@ public sealed class MonitorOption
     public required DisplayMonitorModel Identity { get; init; }
     public bool HdrSupported { get; init; }
     public bool IsActive { get; init; }
+    public uint CurrentWidth { get; init; }
+    public uint CurrentHeight { get; init; }
+    public uint CurrentRefreshHz { get; init; }
     public required IReadOnlyList<DisplayModeOption> Modes { get; init; }
 
     public override string ToString() => DisplayName;
