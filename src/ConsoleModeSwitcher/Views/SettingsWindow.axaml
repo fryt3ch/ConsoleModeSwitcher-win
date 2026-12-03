@@ -541,6 +541,9 @@
                                                     <Border Padding="10,8" Margin="0,1"
                                                             Background="Transparent"
                                                             HorizontalAlignment="Stretch">
+                                                        <ToolTip.Tip>
+                                                            <TextBlock Text="{Binding ProfileSummary}" TextWrapping="Wrap" MaxWidth="540" />
+                                                        </ToolTip.Tip>
                                                         <Grid ColumnDefinitions="*,160,44" ColumnSpacing="8">
                                                             <TextBlock Text="{Binding Game}" VerticalAlignment="Center"
                                                                        TextTrimming="CharacterEllipsis" />

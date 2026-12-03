@@ -1210,7 +1210,8 @@ public sealed partial class SettingsWindow : Window
             .Select(pair => new GameRuleItem(
                 pair.Key,
                 ResolveGameDisplay(pair.Key),
-                DisplayProfileStore.GetDisplayName(pair.Value) ?? pair.Value))
+                DisplayProfileStore.GetDisplayName(pair.Value) ?? pair.Value,
+                DisplayProfileStore.GetProfileSummary(pair.Value)))
             .ToList();
 
         RulesList.ItemsSource = items;
