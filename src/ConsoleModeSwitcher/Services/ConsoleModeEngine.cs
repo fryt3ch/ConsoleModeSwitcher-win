@@ -137,6 +137,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         _winLastShown = -1;
         _desktopProfileSnapshot = null;
         _consoleProfileMissingWarned = false;
+        AudioSwitchService.ClearPending();
         BuildRuleIndex(rules);
 
         Start();
@@ -318,6 +319,11 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         if (heavy)
         {
             await UpdateGameProfileStateAsync(cancellationToken).ConfigureAwait(false);
+
+            if (_mode == EngineMode.Console)
+            {
+                AudioSwitchService.ProcessPending();
+            }
         }
 
         var winHeld = NativeKeys.IsWinHeld();
@@ -610,6 +616,8 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             return false;
         }
 
+        AudioSwitchService.BeginSession();
+
         if (_settings.TVControl)
         {
             var ha = new HomeAssistantClient(_settings);
@@ -720,6 +728,8 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         {
             AppLogger.Warn($"Failed to apply desktop profile '{desktopProfileName}': {desktopProfileError}");
         }
+
+        AudioSwitchService.EndSession();
 
         await DelayAsync(1000, cancellationToken).ConfigureAwait(false);
 

@@ -229,4 +229,19 @@
   <data name="ProfileCopyName" xml:space="preserve"><value>{0} (copy)</value></data>
   <data name="ProfileCopyNameNumbered" xml:space="preserve"><value>{0} (copy {1})</value></data>
   <data name="MonitorNotConnected" xml:space="preserve"><value>The selected display is not connected.</value></data>
+
+  <data name="SectionAudio" xml:space="preserve"><value>Audio</value></data>
+  <data name="AudioOutputLabel" xml:space="preserve"><value>Audio output</value></data>
+  <data name="AudioOutputTooltip" xml:space="preserve"><value>Switch the audio output when this profile is applied. Choose "Do not change" to leave it untouched.</value></data>
+  <data name="AudioDoNotChange" xml:space="preserve"><value>Do not change</value></data>
+  <data name="AudioBlacklistLabel" xml:space="preserve"><value>Do not switch while active</value></data>
+  <data name="AudioBlacklistTooltip" xml:space="preserve"><value>If the current default output is one of these devices, switching is skipped. It happens later, once the device disconnects.</value></data>
+  <data name="AudioBlacklistHint" xml:space="preserve"><value>Switching is deferred while one of these devices is the default output and resumes when it disconnects.</value></data>
+  <data name="AudioDeviceFallback" xml:space="preserve"><value>Audio device</value></data>
+  <data name="AudioStateDisabled" xml:space="preserve"><value>disabled</value></data>
+  <data name="AudioStateUnplugged" xml:space="preserve"><value>unplugged</value></data>
+  <data name="AudioStateNotPresent" xml:space="preserve"><value>not connected</value></data>
+  <data name="ProfileTooltipAudio" xml:space="preserve"><value>Audio: {0}</value></data>
+  <data name="ProfileTooltipAudioOff" xml:space="preserve"><value>Audio: do not change</value></data>
+  <data name="ProfileTooltipAudioSkip" xml:space="preserve"><value>Don't switch if active: {0}</value></data>
 </root>

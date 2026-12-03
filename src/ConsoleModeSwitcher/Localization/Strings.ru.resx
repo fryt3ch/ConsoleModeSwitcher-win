@@ -229,4 +229,19 @@
   <data name="ProfileCopyName" xml:space="preserve"><value>{0} (копия)</value></data>
   <data name="ProfileCopyNameNumbered" xml:space="preserve"><value>{0} (копия {1})</value></data>
   <data name="MonitorNotConnected" xml:space="preserve"><value>Выбранный дисплей не подключён.</value></data>
+
+  <data name="SectionAudio" xml:space="preserve"><value>Звук</value></data>
+  <data name="AudioOutputLabel" xml:space="preserve"><value>Аудиовыход</value></data>
+  <data name="AudioOutputTooltip" xml:space="preserve"><value>Переключать аудиовыход при применении профиля. Выберите «Не менять», чтобы не трогать его.</value></data>
+  <data name="AudioDoNotChange" xml:space="preserve"><value>Не менять</value></data>
+  <data name="AudioBlacklistLabel" xml:space="preserve"><value>Не переключать, пока активно</value></data>
+  <data name="AudioBlacklistTooltip" xml:space="preserve"><value>Если текущий выход по умолчанию — одно из этих устройств, переключение пропускается. Оно произойдёт позже, когда устройство отключится.</value></data>
+  <data name="AudioBlacklistHint" xml:space="preserve"><value>Переключение откладывается, пока одно из этих устройств является выходом по умолчанию, и выполняется после его отключения.</value></data>
+  <data name="AudioDeviceFallback" xml:space="preserve"><value>Аудиоустройство</value></data>
+  <data name="AudioStateDisabled" xml:space="preserve"><value>отключено</value></data>
+  <data name="AudioStateUnplugged" xml:space="preserve"><value>не подключено</value></data>
+  <data name="AudioStateNotPresent" xml:space="preserve"><value>не подключено</value></data>
+  <data name="ProfileTooltipAudio" xml:space="preserve"><value>Звук: {0}</value></data>
+  <data name="ProfileTooltipAudioOff" xml:space="preserve"><value>Звук: не менять</value></data>
+  <data name="ProfileTooltipAudioSkip" xml:space="preserve"><value>Не переключать, если активно: {0}</value></data>
 </root>

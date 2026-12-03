@@ -1,5 +1,11 @@
 namespace ConsoleModeSwitcher.Services;
 
+public sealed class AudioEndpointRef
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
 public sealed class MonitorProfileFile
 {
     public int Version { get; set; } = 2;
@@ -11,6 +17,9 @@ public sealed class MonitorProfileFile
     public uint Height { get; set; }
     public uint RefreshHz { get; set; }
     public bool? HdrEnabled { get; set; }
+
+    public AudioEndpointRef? AudioDevice { get; set; }
+    public List<AudioEndpointRef> AudioBlacklist { get; set; } = new();
 
     public MonitorProfileFile Clone() => new()
     {
@@ -33,5 +42,11 @@ public sealed class MonitorProfileFile
         Height = Height,
         RefreshHz = RefreshHz,
         HdrEnabled = HdrEnabled,
+        AudioDevice = AudioDevice is null
+            ? null
+            : new AudioEndpointRef { Id = AudioDevice.Id, Name = AudioDevice.Name },
+        AudioBlacklist = (AudioBlacklist ?? new List<AudioEndpointRef>())
+            .Select(device => new AudioEndpointRef { Id = device.Id, Name = device.Name })
+            .ToList(),
     };
 }

@@ -141,6 +141,10 @@ becomes the only active display (position 0,0) and all other monitors are turned
 - **Display** — choose the monitor used in Console Mode.
 - **Resolution / Refresh rate** — picked from the modes supported by that monitor.
 - **HDR** — optional, only available when the monitor supports HDR.
+- **Audio** — audio output to switch to when the profile is applied, or **Do not change**.
+  The **blacklist** lists devices that block the switch: if the current default output is
+  one of them, the switch is skipped and happens later, as soon as that device disconnects
+  (checked while Console Mode is active).
 - **Save** — create a new profile or update the selected one.
 - **New** — start a blank profile.
 - **Duplicate** — copy the selected profile into the editor under a new name; press
@@ -190,8 +194,10 @@ Green status messages disappear after 3 seconds; errors stay until the next acti
 2. Pick the display that should be used in Console Mode.
 3. Pick the resolution and refresh rate.
 4. Optionally enable **HDR**.
-5. Enter a name and press **Save**.
-6. Select the profile and press **Set as Console mode**.
+5. Optionally expand **Audio**, choose the output device and blacklist devices that
+   should postpone the switch while they are active.
+6. Enter a name and press **Save**.
+7. Select the profile and press **Set as Console mode**.
 
 The desktop layout is captured automatically before each switch to Console Mode, so it
 does not need to be created or assigned manually.
@@ -216,9 +222,23 @@ state, for example:
   "width": 3840,
   "height": 2160,
   "refreshHz": 120,
-  "hdrEnabled": false
+  "hdrEnabled": false,
+  "audioDevice": {
+    "id": "{0.0.0.00000000}.{700ccf97-6a1c-4de8-b392-a9e4275ff405}",
+    "name": "Beyond TV (NVIDIA High Definition Audio)"
+  },
+  "audioBlacklist": [
+    {
+      "id": "{0.0.0.00000000}.{f0e8d93e-8a4f-46bc-aef7-a52e203496da}",
+      "name": "Headphones (soundcore Space Q45)"
+    }
+  ]
 }
 ```
+
+Audio is set for the **Console**, **Multimedia** and **Communications** roles. When leaving
+Console Mode the previous default output is restored, but only if the profile actually
+changed it (so a "Do not change" profile never overrides a manual selection).
 
 DPI scaling and SDR white level are not part of the profile: Windows has no reliable
 public API to restore per-monitor scaling programmatically.

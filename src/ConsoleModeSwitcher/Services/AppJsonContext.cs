@@ -12,6 +12,7 @@ namespace ConsoleModeSwitcher.Services;
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(DisplayProfileFile))]
 [JsonSerializable(typeof(MonitorProfileFile))]
+[JsonSerializable(typeof(AudioEndpointRef))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 internal partial class AppJsonContext : JsonSerializerContext
 {

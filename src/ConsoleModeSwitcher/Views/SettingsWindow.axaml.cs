@@ -51,6 +51,13 @@ public sealed partial class SettingsWindow : Window
     private bool _refreshingMonitors;
     private List<MonitorOption> _monitors = new();
 
+    private const string NoAudioDeviceId = "";
+    private bool _refreshingAudio;
+    private bool _suppressAudioEvents;
+    private List<AudioDeviceInfo> _audioDevices = new();
+    private List<AudioDeviceOption> _audioOptions = new();
+    private List<AudioDeviceChoice> _audioChoices = new();
+
     public SettingsWindow(
         AppSettings settings,
         Func<AppSettings, bool, Task> onSave,
@@ -156,6 +163,7 @@ public sealed partial class SettingsWindow : Window
         RefreshProfileList();
         _ = RefreshGamesAsync();
         _ = RefreshMonitorsAsync();
+        _ = RefreshAudioDevicesAsync();
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -628,6 +636,196 @@ public sealed partial class SettingsWindow : Window
         UpdateProfileActions();
     }
 
+    private async Task RefreshAudioDevicesAsync()
+    {
+        if (_refreshingAudio || _isClosed)
+        {
+            return;
+        }
+
+        _refreshingAudio = true;
+
+        try
+        {
+            var devices = await Task.Run(AudioSwitchService.GetDevices);
+            if (_isClosed)
+            {
+                return;
+            }
+
+            var target = AudioOutputCombo.SelectedItem as AudioDeviceOption;
+            var blacklist = _audioChoices
+                .Where(choice => choice.IsBlacklisted)
+                .Select(choice => new AudioEndpointRef { Id = choice.Id, Name = choice.Name })
+                .ToList();
+
+            _audioDevices = devices.ToList();
+            BuildAudioLists(_audioDevices, target?.Id, blacklist, target?.Name);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to enumerate audio devices", ex);
+        }
+        finally
+        {
+            _refreshingAudio = false;
+        }
+    }
+
+    private void BuildAudioLists(
+        IReadOnlyList<AudioDeviceInfo> devices,
+        string? targetId,
+        IReadOnlyList<AudioEndpointRef>? blacklist,
+        string? targetNameFallback = null)
+    {
+        var knownIds = new HashSet<string>(
+            devices.Select(device => device.Id),
+            StringComparer.OrdinalIgnoreCase);
+
+        var blockedIds = new HashSet<string>(
+            blacklist?.Select(device => device.Id) ?? Enumerable.Empty<string>(),
+            StringComparer.OrdinalIgnoreCase);
+
+        var options = new List<AudioDeviceOption>
+        {
+            new()
+            {
+                Id = NoAudioDeviceId,
+                Name = string.Empty,
+                DisplayName = Localizer.Get("AudioDoNotChange"),
+            },
+        };
+
+        foreach (var device in devices)
+        {
+            options.Add(new AudioDeviceOption
+            {
+                Id = device.Id,
+                Name = device.Name,
+                DisplayName = FormatAudioDeviceName(device.Name, device.State),
+                IsAvailable = device.State == AudioDeviceState.Active,
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(targetId) && !knownIds.Contains(targetId))
+        {
+            var name = string.IsNullOrWhiteSpace(targetNameFallback) ? targetId : targetNameFallback;
+            options.Add(new AudioDeviceOption
+            {
+                Id = targetId,
+                Name = name,
+                DisplayName = FormatAudioUnavailable(name),
+                IsAvailable = false,
+            });
+        }
+
+        var choices = devices
+            .Select(device => new AudioDeviceChoice
+            {
+                Id = device.Id,
+                Name = device.Name,
+                DisplayName = FormatAudioDeviceName(device.Name, device.State),
+                IsAvailable = device.State == AudioDeviceState.Active,
+            })
+            .ToList();
+
+        if (blacklist is not null)
+        {
+            foreach (var device in blacklist)
+            {
+                if (string.IsNullOrWhiteSpace(device.Id) || knownIds.Contains(device.Id))
+                {
+                    continue;
+                }
+
+                choices.Add(new AudioDeviceChoice
+                {
+                    Id = device.Id,
+                    Name = device.Name,
+                    DisplayName = FormatAudioUnavailable(
+                        string.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name),
+                    IsAvailable = false,
+                });
+            }
+        }
+
+        foreach (var choice in choices)
+        {
+            choice.IsBlacklisted = blockedIds.Contains(choice.Id);
+        }
+
+        _suppressAudioEvents = true;
+        try
+        {
+            _audioOptions = options;
+            _audioChoices = choices;
+
+            AudioOutputCombo.ItemsSource = options;
+            AudioOutputCombo.SelectedItem = options.FirstOrDefault(option =>
+                string.Equals(option.Id, targetId, StringComparison.OrdinalIgnoreCase)) ?? options[0];
+
+            AudioBlacklistList.ItemsSource = choices;
+        }
+        finally
+        {
+            _suppressAudioEvents = false;
+        }
+
+        UpdateAudioEnabled();
+    }
+
+    private void AudioOutputCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressAudioEvents)
+        {
+            return;
+        }
+
+        if (AudioOutputCombo.SelectedItem is AudioDeviceOption selected &&
+            selected.Id.Length > 0)
+        {
+            var choice = _audioChoices.FirstOrDefault(candidate =>
+                string.Equals(candidate.Id, selected.Id, StringComparison.OrdinalIgnoreCase));
+
+            if (choice is { IsBlacklisted: true })
+            {
+                choice.IsBlacklisted = false;
+            }
+        }
+
+        UpdateAudioEnabled();
+        MarkEditorDirty();
+    }
+
+    private void UpdateAudioEnabled()
+    {
+        var target = AudioOutputCombo.SelectedItem as AudioDeviceOption;
+        AudioBlacklistPanel.IsEnabled =
+            target is not null && !string.Equals(target.Id, NoAudioDeviceId, StringComparison.Ordinal);
+    }
+
+    private static string FormatAudioDeviceName(string name, AudioDeviceState state)
+    {
+        var display = string.IsNullOrWhiteSpace(name) ? Localizer.Get("AudioDeviceFallback") : name;
+
+        if (state == AudioDeviceState.Active)
+        {
+            return display;
+        }
+
+        var key = state switch
+        {
+            AudioDeviceState.Disabled => "AudioStateDisabled",
+            AudioDeviceState.Unplugged => "AudioStateUnplugged",
+            _ => "AudioStateNotPresent",
+        };
+
+        return $"{display} ({Localizer.Get(key)})";
+    }
+
+    private static string FormatAudioUnavailable(string name) =>
+        $"{name} ({Localizer.Get("AudioStateNotPresent")})";
+
     private void LoadProfileIntoEditor(string id, bool asCopy)
     {
         if (!DisplayProfileStore.TryGetMonitorProfile(id, out var profile) || profile is null)
@@ -660,6 +858,12 @@ public sealed partial class SettingsWindow : Window
 
             HdrCheck.IsChecked = profile.HdrEnabled == true;
             HdrCheck.IsEnabled = monitor?.HdrSupported == true;
+
+            BuildAudioLists(
+                _audioDevices,
+                profile.AudioDevice?.Id,
+                profile.AudioBlacklist,
+                profile.AudioDevice?.Name);
         }
         finally
         {
@@ -701,6 +905,8 @@ public sealed partial class SettingsWindow : Window
                 ResolutionCombo.ItemsSource = null;
                 RefreshCombo.ItemsSource = null;
             }
+
+            BuildAudioLists(_audioDevices, null, null);
         }
         finally
         {
@@ -874,6 +1080,30 @@ public sealed partial class SettingsWindow : Window
         profile.Height = resolution.Height;
         profile.RefreshHz = refresh.RefreshHz;
         profile.HdrEnabled = HdrCheck.IsChecked == true;
+
+        var audioTarget = AudioOutputCombo.SelectedItem as AudioDeviceOption;
+        if (audioTarget is null || string.Equals(audioTarget.Id, NoAudioDeviceId, StringComparison.Ordinal))
+        {
+            profile.AudioDevice = null;
+        }
+        else
+        {
+            profile.AudioDevice = new AudioEndpointRef
+            {
+                Id = audioTarget.Id,
+                Name = audioTarget.Name,
+            };
+        }
+
+        var audioDeviceId = profile.AudioDevice?.Id;
+        profile.AudioBlacklist = string.IsNullOrWhiteSpace(audioDeviceId)
+            ? new List<AudioEndpointRef>()
+            : _audioChoices
+                .Where(choice => choice.IsBlacklisted &&
+                                 !string.Equals(choice.Id, audioDeviceId, StringComparison.OrdinalIgnoreCase))
+                .Select(choice => new AudioEndpointRef { Id = choice.Id, Name = choice.Name })
+                .ToList();
+
         profile.CreatedUtc = DateTime.UtcNow;
         return true;
     }
@@ -993,7 +1223,7 @@ public sealed partial class SettingsWindow : Window
 
         var (success, errorKey) = await Task.Run(() =>
         {
-            var ok = MonitorDisplayService.TryApply(profile, out var error);
+            var ok = DisplayProfileStore.TryApplyDraft(profile, out var error);
             return (ok, error);
         });
 
@@ -1300,6 +1530,7 @@ public sealed partial class SettingsWindow : Window
         if (Tabs.SelectedItem == ProfilesTab)
         {
             RefreshProfileList();
+            _ = RefreshAudioDevicesAsync();
 
             if (_monitors.Count == 0)
             {

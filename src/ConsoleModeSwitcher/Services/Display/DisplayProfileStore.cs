@@ -505,14 +505,40 @@ public static class DisplayProfileStore
             return false;
         }
 
-        if (!MonitorDisplayService.TryApply(profile, out var error))
+        if (!TryApplyMonitorProfile(profile, out errorKey))
         {
-            AppLogger.Warn($"Failed to apply display profile '{entry.Name}': {error}");
-            errorKey = error == "MonitorNotConnected" ? "MonitorNotConnected" : "ProfileApplyFailed";
             return false;
         }
 
         AppLogger.Info($"Applied display profile '{entry.Name}'.");
+        return true;
+    }
+
+    public static bool TryApplyDraft(MonitorProfileFile profile, out string? errorKey)
+    {
+        errorKey = null;
+
+        if (!TryApplyMonitorProfile(profile, out errorKey))
+        {
+            return false;
+        }
+
+        AppLogger.Info($"Applied display profile '{profile.Name}'.");
+        return true;
+    }
+
+    private static bool TryApplyMonitorProfile(MonitorProfileFile profile, out string? errorKey)
+    {
+        errorKey = null;
+
+        if (!MonitorDisplayService.TryApply(profile, out var error))
+        {
+            AppLogger.Warn($"Failed to apply display profile '{profile.Name}': {error}");
+            errorKey = error == "MonitorNotConnected" ? "MonitorNotConnected" : "ProfileApplyFailed";
+            return false;
+        }
+
+        AudioSwitchService.ApplyProfile(profile.AudioDevice, profile.AudioBlacklist);
         return true;
     }
 
@@ -1180,6 +1206,22 @@ public static class DisplayProfileStore
                 ? "ProfileTooltipAdvancedColor"
                 : "ProfileTooltipHdr";
             builder.AppendLine("  " + Localizer.Format(hdrKey, hdrState));
+        }
+
+        var audioName = string.IsNullOrWhiteSpace(profile.AudioDevice?.Name)
+            ? profile.AudioDevice?.Id
+            : profile.AudioDevice!.Name;
+        builder.AppendLine("  " + (string.IsNullOrWhiteSpace(audioName)
+            ? Localizer.Get("ProfileTooltipAudioOff")
+            : Localizer.Format("ProfileTooltipAudio", audioName)));
+
+        if (profile.AudioBlacklist is { Count: > 0 })
+        {
+            var blacklist = string.Join(
+                ", ",
+                profile.AudioBlacklist.Select(device =>
+                    string.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name));
+            builder.AppendLine("  " + Localizer.Format("ProfileTooltipAudioSkip", blacklist));
         }
 
         return builder.ToString().TrimEnd();

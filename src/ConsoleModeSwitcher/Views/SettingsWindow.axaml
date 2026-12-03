@@ -384,6 +384,50 @@
                                               ToolTip.Tip="{Binding [HdrProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
                                 </Grid>
 
+                                <Expander x:Name="AudioExpander" HorizontalAlignment="Stretch" IsExpanded="False">
+                                    <Expander.Header>
+                                        <TextBlock Text="{Binding [SectionAudio], Source={x:Static loc:Localizer.Instance}}"
+                                                   FontWeight="SemiBold" />
+                                    </Expander.Header>
+                                    <StackPanel Spacing="10" Margin="0,8,0,0">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding [AudioOutputLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="fieldLabel"
+                                                       ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <ComboBox x:Name="AudioOutputCombo" HorizontalAlignment="Stretch"
+                                                      ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                                      SelectionChanged="AudioOutputCombo_SelectionChanged">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:AudioDeviceOption">
+                                                        <TextBlock Text="{Binding DisplayName}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="AudioBlacklistPanel" Spacing="6">
+                                            <TextBlock Text="{Binding [AudioBlacklistLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="fieldLabel"
+                                                       ToolTip.Tip="{Binding [AudioBlacklistTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <Border Classes="inset" Padding="8" MaxHeight="160">
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                              HorizontalScrollBarVisibility="Disabled">
+                                                    <ItemsControl x:Name="AudioBlacklistList">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="models:AudioDeviceChoice">
+                                                                <CheckBox IsChecked="{Binding IsBlacklisted}"
+                                                                          Content="{Binding DisplayName}" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </Border>
+                                            <TextBlock Text="{Binding [AudioBlacklistHint], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="hint" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Expander>
+
                                 <WrapPanel Orientation="Horizontal">
                                     <Button x:Name="NewProfileButton" Margin="0,0,8,8"
                                             Content="{Binding [NewProfile], Source={x:Static loc:Localizer.Instance}}"
