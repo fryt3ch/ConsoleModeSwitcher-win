@@ -134,7 +134,7 @@
 
   <data name="TabProfiles" xml:space="preserve"><value>Профили</value></data>
   <data name="ProfilesTitle" xml:space="preserve"><value>Профили дисплеев</value></data>
-  <data name="ProfilesDescription" xml:space="preserve"><value>Создайте профиль из текущей конфигурации, затем назначьте его для режима консоли или рабочего стола.</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Выберите дисплей, разрешение и частоту. В режиме консоли остальные дисплеи отключаются.</value></data>
   <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Профили хранятся в %APPDATA%\ConsoleModeSwitcher\profiles. Наведите на профиль, чтобы увидеть его параметры.</value></data>
   <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Имя профиля</value></data>
   <data name="CreateFromCurrent" xml:space="preserve"><value>Создать новый</value></data>
@@ -206,4 +206,27 @@
   <data name="Maximize" xml:space="preserve"><value>Развернуть</value></data>
   <data name="Restore" xml:space="preserve"><value>Восстановить</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Закрыть</value></data>
+
+  <data name="ProfileNameLabel" xml:space="preserve"><value>Имя профиля</value></data>
+  <data name="MonitorLabel" xml:space="preserve"><value>Дисплей</value></data>
+  <data name="MonitorTooltip" xml:space="preserve"><value>Дисплей, который используется в режиме консоли. Остальные дисплеи отключаются.</value></data>
+  <data name="MonitorPlaceholder" xml:space="preserve"><value>Выберите дисплей</value></data>
+  <data name="ResolutionLabel" xml:space="preserve"><value>Разрешение</value></data>
+  <data name="ResolutionTooltip" xml:space="preserve"><value>Разрешение для этого профиля.</value></data>
+  <data name="RefreshLabel" xml:space="preserve"><value>Частота</value></data>
+  <data name="RefreshTooltip" xml:space="preserve"><value>Частота обновления для этого профиля.</value></data>
+  <data name="HdrProfileLabel" xml:space="preserve"><value>HDR</value></data>
+  <data name="HdrProfileTooltip" xml:space="preserve"><value>Включить HDR для этого профиля, если дисплей поддерживает.</value></data>
+  <data name="NewProfile" xml:space="preserve"><value>Новый</value></data>
+  <data name="NewProfileTooltip" xml:space="preserve"><value>Создать новый профиль дисплея.</value></data>
+  <data name="DuplicateProfile" xml:space="preserve"><value>Дублировать</value></data>
+  <data name="DuplicateProfileTooltip" xml:space="preserve"><value>Создать новый профиль на основе выбранного.</value></data>
+  <data name="SaveProfile" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="SaveProfileTooltip" xml:space="preserve"><value>Сохранить профиль.</value></data>
+  <data name="SelectMonitor" xml:space="preserve"><value>Выберите дисплей.</value></data>
+  <data name="SelectMode" xml:space="preserve"><value>Выберите разрешение и частоту обновления.</value></data>
+  <data name="ProfileSaved" xml:space="preserve"><value>Профиль сохранён</value></data>
+  <data name="ProfileCopyName" xml:space="preserve"><value>{0} (копия)</value></data>
+  <data name="ProfileCopyNameNumbered" xml:space="preserve"><value>{0} (копия {1})</value></data>
+  <data name="MonitorNotConnected" xml:space="preserve"><value>Выбранный дисплей не подключён.</value></data>
 </root>

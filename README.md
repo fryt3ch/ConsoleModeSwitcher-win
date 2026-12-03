@@ -132,32 +132,39 @@ Mode. Create the referenced display profile first (e.g. a `1440p` profile with t
 to 2560×1440).
 
 ### Profiles
-<img width="1251" height="935" alt="Screenshot 2026-12-01 200426" src="https://github.com/user-attachments/assets/5ecd028f-58fc-48d4-aa3a-448932b42c2e" />
 
 
-Display profiles are stored in `%APPDATA%\ConsoleModeSwitcher\profiles` as JSON files and
-capture the full Windows display configuration (topology, positions, resolution, refresh
-rate, rotation, scaling, primary display, active outputs, monitor identity and HDR state
-when supported).
+A profile describes a single display: which monitor to use, its resolution and refresh
+rate, and optionally whether HDR should be on. When the profile is applied, that monitor
+becomes the only active display (position 0,0) and all other monitors are turned off.
 
-- **Create from current** — capture the current layout under the entered name.
-- **Set as Console mode** — use the selected profile when entering Console Mode.
+- **Display** — choose the monitor used in Console Mode.
+- **Resolution / Refresh rate** — picked from the modes supported by that monitor.
+- **HDR** — optional, only available when the monitor supports HDR.
+- **Save** — create a new profile or update the selected one.
+- **New** — start a blank profile.
+- **Duplicate** — copy the selected profile into the editor under a new name; press
+  **Save** to create it.
+- **Set as Console mode** — use the profile when entering Console Mode. The profile is
+  saved first if needed.
 - **Remove from Console mode** — unassign the profile. Console Mode is then blocked until
   another profile is assigned.
-- **Rename** / **Delete** — manage profiles. Profiles used by Console or a game rule
-  cannot be deleted until they are reassigned.
-- **Apply** — apply the selected profile immediately.
-- Hover over a profile to see its parameters (monitors, resolution, refresh rate,
-  position, primary display, pixel format, pixel clock, EDID and HDR state).
+- **Delete** — remove a profile. Profiles used by Console or a game rule cannot be
+  deleted until they are reassigned.
+- **Apply** — apply the profile immediately.
 - Profiles are marked with **Console** and **In use** badges so you can see their roles
   at a glance.
 
 The app keeps the desktop profile up to date automatically: right before entering
-Console Mode it captures the current display configuration and saves it to
+Console Mode it captures the current full display configuration and saves it to
 `profiles/Desktop.json` (only when the file is missing or the layout has changed). This
 system Desktop profile is hidden from the profile list, created on first launch and
 locked while the app is running, so it cannot be deleted or edited externally; it also
 cannot be renamed. Console Mode is blocked until a Console profile is assigned.
+
+Profiles created by older versions (which stored the full multi-monitor layout) are
+converted automatically to the simplified single-display format on startup. The original
+files are backed up to `profiles/legacy-backup`.
 
 ### Log
 <img width="1090" height="890" alt="Screenshot 2026-12-01 200436" src="https://github.com/user-attachments/assets/fba8caa1-f459-4668-acd7-ca1399b86a98" />
@@ -178,16 +185,40 @@ Green status messages disappear after 3 seconds; errors stay until the next acti
 
 ## Creating display profiles
 
-1. Configure Windows display settings for the desired console layout.
-2. Open **Settings → Profiles**, enter a name and press **Create from current**.
-3. Select the profile and press **Set as Console mode**.
+1. Open **Settings → Profiles** and press **New** (or select a profile and press
+   **Duplicate**).
+2. Pick the display that should be used in Console Mode.
+3. Pick the resolution and refresh rate.
+4. Optionally enable **HDR**.
+5. Enter a name and press **Save**.
+6. Select the profile and press **Set as Console mode**.
 
 The desktop layout is captured automatically before each switch to Console Mode, so it
 does not need to be created or assigned manually.
 
 HDR is applied after the display layout, best-effort, when the monitor and OS support it
 (Windows 11 uses the modern CCD HDR API, Windows 10 falls back to advanced color).
-Profiles created before the HDR update need to be recreated to include HDR state.
+
+Each profile file stores only the monitor identity, resolution, refresh rate and HDR
+state, for example:
+
+```json
+{
+  "version": 2,
+  "name": "TV [2160p / 120]",
+  "monitor": {
+    "devicePath": "\\\\?\\DISPLAY#TCL9653#...",
+    "friendlyName": "Beyond TV",
+    "edidManufactureId": 42300,
+    "edidProductCodeId": 38451,
+    "outputTechnology": 5
+  },
+  "width": 3840,
+  "height": 2160,
+  "refreshHz": 120,
+  "hdrEnabled": false
+}
+```
 
 DPI scaling and SDR white level are not part of the profile: Windows has no reliable
 public API to restore per-monitor scaling programmatically.

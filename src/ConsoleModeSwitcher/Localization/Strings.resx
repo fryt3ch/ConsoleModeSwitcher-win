@@ -134,7 +134,7 @@
 
   <data name="TabProfiles" xml:space="preserve"><value>Profiles</value></data>
   <data name="ProfilesTitle" xml:space="preserve"><value>Display profiles</value></data>
-  <data name="ProfilesDescription" xml:space="preserve"><value>Create a profile from the current layout, then assign it to Console or Desktop mode.</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Choose a display, resolution and refresh rate. Other displays are turned off in Console Mode.</value></data>
   <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Profiles are stored in %APPDATA%\ConsoleModeSwitcher\profiles. Hover over a profile to see its parameters.</value></data>
   <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Profile name</value></data>
   <data name="CreateFromCurrent" xml:space="preserve"><value>Create new</value></data>
@@ -206,4 +206,27 @@
   <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="Restore" xml:space="preserve"><value>Restore</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Close</value></data>
+
+  <data name="ProfileNameLabel" xml:space="preserve"><value>Profile name</value></data>
+  <data name="MonitorLabel" xml:space="preserve"><value>Display</value></data>
+  <data name="MonitorTooltip" xml:space="preserve"><value>The display used in Console Mode. Other displays are turned off.</value></data>
+  <data name="MonitorPlaceholder" xml:space="preserve"><value>Select a display</value></data>
+  <data name="ResolutionLabel" xml:space="preserve"><value>Resolution</value></data>
+  <data name="ResolutionTooltip" xml:space="preserve"><value>Resolution for this profile.</value></data>
+  <data name="RefreshLabel" xml:space="preserve"><value>Refresh rate</value></data>
+  <data name="RefreshTooltip" xml:space="preserve"><value>Refresh rate for this profile.</value></data>
+  <data name="HdrProfileLabel" xml:space="preserve"><value>HDR</value></data>
+  <data name="HdrProfileTooltip" xml:space="preserve"><value>Turn HDR on for this profile when the display supports it.</value></data>
+  <data name="NewProfile" xml:space="preserve"><value>New</value></data>
+  <data name="NewProfileTooltip" xml:space="preserve"><value>Start a new display profile.</value></data>
+  <data name="DuplicateProfile" xml:space="preserve"><value>Duplicate</value></data>
+  <data name="DuplicateProfileTooltip" xml:space="preserve"><value>Create a new profile based on the selected one.</value></data>
+  <data name="SaveProfile" xml:space="preserve"><value>Save</value></data>
+  <data name="SaveProfileTooltip" xml:space="preserve"><value>Save the profile.</value></data>
+  <data name="SelectMonitor" xml:space="preserve"><value>Select a display.</value></data>
+  <data name="SelectMode" xml:space="preserve"><value>Select a resolution and refresh rate.</value></data>
+  <data name="ProfileSaved" xml:space="preserve"><value>Profile saved</value></data>
+  <data name="ProfileCopyName" xml:space="preserve"><value>{0} (copy)</value></data>
+  <data name="ProfileCopyNameNumbered" xml:space="preserve"><value>{0} (copy {1})</value></data>
+  <data name="MonitorNotConnected" xml:space="preserve"><value>The selected display is not connected.</value></data>
 </root>

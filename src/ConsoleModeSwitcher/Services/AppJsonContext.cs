@@ -11,6 +11,7 @@ namespace ConsoleModeSwitcher.Services;
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(DisplayProfileFile))]
+[JsonSerializable(typeof(MonitorProfileFile))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 internal partial class AppJsonContext : JsonSerializerContext
 {

@@ -387,12 +387,14 @@ public static class DisplayProfileStore
 
     public static bool Exists(string? name) => TryResolve(name, out _);
 
-    public static bool TryCreateFromCurrent(string? rawName, out string? errorKey) =>
-        TryCreateFromCurrent(rawName, out _, out errorKey);
-
-    public static bool TryCreateFromCurrent(string? rawName, out string? createdId, out string? errorKey)
+    public static bool TrySave(
+        string? editingId,
+        string? rawName,
+        MonitorProfileFile draft,
+        out string? savedId,
+        out string? errorKey)
     {
-        createdId = null;
+        savedId = null;
         errorKey = null;
 
         if (!TryNormalizeName(rawName, out var name, out errorKey))
@@ -406,16 +408,16 @@ public static class DisplayProfileStore
             return false;
         }
 
-        if (NameExists(name, null))
+        var resolvedEditing = string.IsNullOrWhiteSpace(editingId) ? null : ResolveId(editingId);
+        if (string.Equals(resolvedEditing, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
         {
-            errorKey = "ProfileExists";
+            errorKey = "ProfileManagedByApp";
             return false;
         }
 
-        if (!DisplayProfileService.TryCapture(out var profile, out var error) || profile is null)
+        if (NameExists(name, resolvedEditing))
         {
-            AppLogger.Warn($"Failed to capture display profile '{name}': {error}");
-            errorKey = "ProfileCaptureFailed";
+            errorKey = "ProfileExists";
             return false;
         }
 
@@ -424,18 +426,29 @@ public static class DisplayProfileStore
             EnsureDirectory();
 
             string id;
-            do
+            if (resolvedEditing is not null)
             {
-                id = Guid.NewGuid().ToString("N");
+                id = resolvedEditing;
             }
-            while (File.Exists(GetPath(id)));
+            else
+            {
+                do
+                {
+                    id = Guid.NewGuid().ToString("N");
+                }
+                while (File.Exists(GetPath(id)));
+            }
 
-            profile.Name = name;
-            profile.CreatedUtc = DateTime.UtcNow;
-            WriteProfileFile(GetPath(id), profile);
+            draft.Name = name;
+            if (draft.CreatedUtc == default)
+            {
+                draft.CreatedUtc = DateTime.UtcNow;
+            }
+
+            WriteMonitorProfileFile(GetPath(id), draft);
             InvalidateSummaryCache();
-            createdId = id;
-            AppLogger.Info($"Created display profile '{name}'.");
+            savedId = id;
+            AppLogger.Info($"Saved display profile '{name}'.");
             return true;
         }
         catch (Exception ex)
@@ -446,26 +459,56 @@ public static class DisplayProfileStore
         }
     }
 
+    public static bool TryGetMonitorProfile(string? reference, out MonitorProfileFile? profile)
+    {
+        profile = null;
+
+        if (!TryResolve(reference, out var entry) ||
+            string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return TryReadMonitorFile(entry.Path, out profile, out _) && profile is not null;
+    }
+
     public static bool TryApply(string name, out string? errorKey)
     {
         errorKey = null;
 
-        if (!TryResolve(name, out var entry) ||
-            !TryReadFile(entry.Path, out var profile, out errorKey) ||
-            profile is null)
+        if (!TryResolve(name, out var entry))
         {
-            if (!TryResolve(name, out _))
-            {
-                errorKey = "ProfileNotFound";
-            }
-
+            errorKey = "ProfileNotFound";
             return false;
         }
 
-        if (!DisplayProfileService.TryApply(profile, out var error))
+        if (string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!TryReadFile(entry.Path, out var desktopProfile, out errorKey) || desktopProfile is null)
+            {
+                return false;
+            }
+
+            if (!DisplayProfileService.TryApply(desktopProfile, out var desktopError))
+            {
+                AppLogger.Warn($"Failed to apply display profile '{entry.Name}': {desktopError}");
+                errorKey = "ProfileApplyFailed";
+                return false;
+            }
+
+            AppLogger.Info($"Applied display profile '{entry.Name}'.");
+            return true;
+        }
+
+        if (!TryReadMonitorFile(entry.Path, out var profile, out errorKey) || profile is null)
+        {
+            return false;
+        }
+
+        if (!MonitorDisplayService.TryApply(profile, out var error))
         {
             AppLogger.Warn($"Failed to apply display profile '{entry.Name}': {error}");
-            errorKey = "ProfileApplyFailed";
+            errorKey = error == "MonitorNotConnected" ? "MonitorNotConnected" : "ProfileApplyFailed";
             return false;
         }
 
@@ -502,13 +545,24 @@ public static class DisplayProfileStore
 
         try
         {
-            if (!TryReadFile(entry.Path, out var profile, out errorKey) || profile is null)
+            if (TryReadMonitorFile(entry.Path, out var monitorProfile, out _) &&
+                monitorProfile is not null &&
+                monitorProfile.Width > 0)
             {
-                return false;
+                monitorProfile.Name = newName;
+                WriteMonitorProfileFile(entry.Path, monitorProfile);
+            }
+            else
+            {
+                if (!TryReadFile(entry.Path, out var profile, out errorKey) || profile is null)
+                {
+                    return false;
+                }
+
+                profile.Name = newName;
+                WriteProfileFile(entry.Path, profile);
             }
 
-            profile.Name = newName;
-            WriteProfileFile(entry.Path, profile);
             InvalidateSummaryCache();
             AppLogger.Info($"Renamed display profile '{entry.Name}' to '{newName}'.");
             return true;
@@ -603,9 +657,21 @@ public static class DisplayProfileStore
                 }
             }
 
-            var summary = TryReadFile(file, out var profile, out _) && profile is not null
-                ? FormatSummary(profile)
-                : Localizer.Get("ProfileTooltipReadError");
+            string summary;
+            if (TryReadMonitorFile(file, out var monitorProfile, out _) &&
+                monitorProfile is not null &&
+                monitorProfile.Width > 0)
+            {
+                summary = FormatMonitorSummary(monitorProfile);
+            }
+            else if (TryReadFile(file, out var profile, out _) && profile is not null)
+            {
+                summary = FormatSummary(profile);
+            }
+            else
+            {
+                summary = Localizer.Get("ProfileTooltipReadError");
+            }
 
             lock (CacheGate)
             {
@@ -681,10 +747,7 @@ public static class DisplayProfileStore
                     continue;
                 }
 
-                var name = TryReadFile(file, out var profile, out _) &&
-                           !string.IsNullOrWhiteSpace(profile?.Name)
-                    ? profile!.Name.Trim()
-                    : id;
+                var name = TryReadName(file) ?? id;
 
                 var entry = new ProfileEntry(id, name, file);
                 entries.Add(entry);
@@ -781,6 +844,202 @@ public static class DisplayProfileStore
             errorKey = "ProfileReadFailed";
             return false;
         }
+    }
+
+    private static void WriteMonitorProfileFile(string path, MonitorProfileFile profile)
+    {
+        var json = JsonSerializer.Serialize(profile, AppJsonContext.Default.MonitorProfileFile);
+        var tempPath = path + ".tmp";
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, path, overwrite: true);
+    }
+
+    private static bool TryReadMonitorFile(string path, out MonitorProfileFile? profile, out string? errorKey)
+    {
+        profile = null;
+        errorKey = null;
+
+        try
+        {
+            var json = File.ReadAllText(path);
+            profile = JsonSerializer.Deserialize(json, AppJsonContext.Default.MonitorProfileFile);
+            if (profile is null)
+            {
+                errorKey = "ProfileReadFailed";
+                return false;
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error($"Failed to read display profile '{path}'", ex);
+            errorKey = "ProfileReadFailed";
+            return false;
+        }
+    }
+
+    private static string? TryReadName(string path)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            if (document.RootElement.TryGetProperty("name", out var name) &&
+                name.ValueKind == JsonValueKind.String)
+            {
+                var value = name.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return value.Trim();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error($"Failed to read display profile name '{path}'", ex);
+        }
+
+        return null;
+    }
+
+    private static bool IsLegacyFile(string path)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            return document.RootElement.TryGetProperty("paths", out var paths) &&
+                   paths.ValueKind == JsonValueKind.Array &&
+                   paths.GetArrayLength() > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static int MigrateLegacyProfiles()
+    {
+        EnsureDirectory();
+        var migrated = 0;
+
+        foreach (var entry in GetEntries())
+        {
+            if (string.Equals(entry.Id, DesktopProfileId, StringComparison.OrdinalIgnoreCase) ||
+                !IsLegacyFile(entry.Path))
+            {
+                continue;
+            }
+
+            if (!TryReadFile(entry.Path, out var legacy, out _) || legacy is null)
+            {
+                continue;
+            }
+
+            var converted = TryConvertLegacy(legacy);
+            if (converted is null)
+            {
+                AppLogger.Warn($"Could not migrate legacy display profile '{entry.Name}'.");
+                continue;
+            }
+
+            try
+            {
+                BackupLegacy(entry.Path);
+                converted.Name = entry.Name;
+                converted.CreatedUtc = legacy.CreatedUtc;
+                WriteMonitorProfileFile(entry.Path, converted);
+                migrated++;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error($"Failed to migrate legacy display profile '{entry.Name}'", ex);
+            }
+        }
+
+        if (migrated > 0)
+        {
+            InvalidateSummaryCache();
+            AppLogger.Info($"Migrated {migrated} legacy display profile(s) to the simplified format.");
+        }
+
+        return migrated;
+    }
+
+    private static MonitorProfileFile? TryConvertLegacy(DisplayProfileFile legacy)
+    {
+        if (legacy.Paths.Count == 0)
+        {
+            return null;
+        }
+
+        var path = legacy.Paths.FirstOrDefault(candidate => IsPrimaryPath(legacy, candidate)) ??
+                   legacy.Paths[0];
+
+        var sourceMode = FindMode(
+            legacy,
+            path.SourceModeIndex,
+            path.SourceId,
+            DisplayConfigNative.ModeInfoTypeSource);
+        var targetMode = FindMode(
+            legacy,
+            path.TargetModeIndex,
+            path.TargetId,
+            DisplayConfigNative.ModeInfoTypeTarget);
+
+        var width = sourceMode?.Source?.Width ?? targetMode?.Target?.ActiveWidth ?? 0;
+        var height = sourceMode?.Source?.Height ?? targetMode?.Target?.ActiveHeight ?? 0;
+
+        uint refresh;
+        if (targetMode?.Target is { VSyncDenominator: > 0 } target)
+        {
+            refresh = (uint)Math.Round(
+                (double)target.VSyncNumerator / target.VSyncDenominator);
+        }
+        else if (path.RefreshDenominator != 0)
+        {
+            refresh = (uint)Math.Round((double)path.RefreshNumerator / path.RefreshDenominator);
+        }
+        else
+        {
+            refresh = 0;
+        }
+
+        if (width < 640 || height < 480 || refresh == 0)
+        {
+            return null;
+        }
+
+        var monitor = targetMode?.Monitor ?? new DisplayMonitorModel();
+        var hdrEnabled = monitor.HdrSupported == true ? monitor.HdrEnabled : null;
+
+        return new MonitorProfileFile
+        {
+            Version = 2,
+            Monitor = monitor,
+            Width = width,
+            Height = height,
+            RefreshHz = refresh,
+            HdrEnabled = hdrEnabled,
+        };
+    }
+
+    private static bool IsPrimaryPath(DisplayProfileFile profile, DisplayPathModel path)
+    {
+        var sourceMode = FindMode(
+            profile,
+            path.SourceModeIndex,
+            path.SourceId,
+            DisplayConfigNative.ModeInfoTypeSource);
+
+        return sourceMode?.Source is { PositionX: 0, PositionY: 0 };
+    }
+
+    private static void BackupLegacy(string path)
+    {
+        var backupDir = Path.Combine(AppPaths.ProfilesDir, "legacy-backup");
+        Directory.CreateDirectory(backupDir);
+        var destination = Path.Combine(backupDir, Path.GetFileName(path));
+        File.Copy(path, destination, overwrite: true);
     }
 
     private static bool TryNormalizeName(string? rawName, out string name, out string? errorKey)
@@ -887,6 +1146,40 @@ public static class DisplayProfileStore
             {
                 builder.AppendLine("  " + string.Join(", ", tech));
             }
+        }
+
+        return builder.ToString().TrimEnd();
+    }
+
+    private static string FormatMonitorSummary(MonitorProfileFile profile)
+    {
+        var builder = new StringBuilder();
+
+        var displayName = !string.IsNullOrWhiteSpace(profile.Monitor.FriendlyName)
+            ? profile.Monitor.FriendlyName
+            : !string.IsNullOrWhiteSpace(profile.Monitor.DevicePath)
+                ? profile.Monitor.DevicePath
+                : Localizer.Get("MonitorLabel");
+
+        var connector = OutputTechnologyName(profile.Monitor.OutputTechnology);
+        builder.AppendLine(string.IsNullOrWhiteSpace(connector)
+            ? displayName
+            : Localizer.Format("ProfileTooltipDisplayTitle", displayName, connector));
+        builder.AppendLine("  " + Localizer.Format(
+            "ProfileTooltipMode",
+            profile.Width,
+            profile.Height,
+            profile.RefreshHz.ToString("0.##", Localizer.Instance.Culture)));
+
+        if (profile.Monitor.HdrSupported == true && profile.HdrEnabled.HasValue)
+        {
+            var hdrState = profile.HdrEnabled.Value
+                ? Localizer.Get("Enabled")
+                : Localizer.Get("Disabled");
+            var hdrKey = profile.Monitor.HdrLegacy == true
+                ? "ProfileTooltipAdvancedColor"
+                : "ProfileTooltipHdr";
+            builder.AppendLine("  " + Localizer.Format(hdrKey, hdrState));
         }
 
         return builder.ToString().TrimEnd();

@@ -45,6 +45,12 @@ public sealed partial class SettingsWindow : Window
     private bool _togglingMonitoring;
     private List<ProfileListItem> _profileItems = new();
 
+    private string? _editingId;
+    private bool _editorDirty;
+    private bool _suppressEditorEvents;
+    private bool _refreshingMonitors;
+    private List<MonitorOption> _monitors = new();
+
     public SettingsWindow(
         AppSettings settings,
         Func<AppSettings, bool, Task> onSave,
@@ -97,6 +103,9 @@ public sealed partial class SettingsWindow : Window
         TVAutoHomeCheck.Click += (_, _) => QueueAutoSave();
         TVAutoOffCheck.Click += (_, _) => QueueAutoSave();
 
+        ProfileNameBox.TextChanged += (_, _) => MarkEditorDirty();
+        HdrCheck.Click += (_, _) => MarkEditorDirty();
+
         GracePeriodBox.ValueChanged += (_, _) => QueueAutoSave();
         WinHoldBox.ValueChanged += (_, _) => QueueAutoSave();
         TVStartupBox.ValueChanged += (_, _) => QueueAutoSave();
@@ -146,6 +155,7 @@ public sealed partial class SettingsWindow : Window
         RefreshProfiles();
         RefreshProfileList();
         _ = RefreshGamesAsync();
+        _ = RefreshMonitorsAsync();
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -505,7 +515,7 @@ public sealed partial class SettingsWindow : Window
 
         if (ProfilesList.SelectedItem is ProfileListItem item)
         {
-            ProfileNameBox.Text = item.Name;
+            LoadProfileIntoEditor(item.Id, asCopy: false);
         }
 
         UpdateProfileActions();
@@ -516,7 +526,7 @@ public sealed partial class SettingsWindow : Window
         if (ApplyProfileButton is null ||
             SetConsoleProfileButton is null ||
             ClearConsoleProfileButton is null ||
-            RenameProfileButton is null ||
+            DuplicateProfileButton is null ||
             DeleteProfileButton is null)
         {
             return;
@@ -526,28 +536,402 @@ public sealed partial class SettingsWindow : Window
         var hasSelection = selected is not null;
         var isConsole = selected?.IsConsole == true;
 
-        ApplyProfileButton.IsVisible = hasSelection;
+        DuplicateProfileButton.IsVisible = hasSelection;
         SetConsoleProfileButton.IsVisible = hasSelection && !isConsole;
         ClearConsoleProfileButton.IsVisible = hasSelection && isConsole;
-        RenameProfileButton.IsVisible = hasSelection;
         DeleteProfileButton.IsVisible = hasSelection;
     }
 
-    private void CreateProfile_Click(object? sender, RoutedEventArgs e)
+    private void MarkEditorDirty()
     {
-        if (DisplayProfileStore.TryCreateFromCurrent(ProfileNameBox.Text, out var errorKey))
+        if (_suppressEditorEvents)
         {
-            SetStatus(Localizer.Get("ProfileCreated"), isError: false);
-            ProfileNameBox.Text = string.Empty;
-            RefreshProfileList();
-            RefreshProfiles();
             return;
         }
 
-        SetStatus(Localizer.Get(errorKey ?? "ProfileSaveFailed"), isError: true);
+        _editorDirty = true;
     }
 
-    private void RenameProfile_Click(object? sender, RoutedEventArgs e)
+    private async Task RefreshMonitorsAsync()
+    {
+        if (_refreshingMonitors || _isClosed)
+        {
+            return;
+        }
+
+        _refreshingMonitors = true;
+
+        try
+        {
+            var monitors = await Task.Run(MonitorDisplayService.GetMonitors);
+            if (_isClosed)
+            {
+                return;
+            }
+
+            _monitors = monitors.ToList();
+            ApplyMonitorOptionsToCombo();
+
+            if (MonitorCombo.SelectedItem is null &&
+                _editingId is null &&
+                string.IsNullOrWhiteSpace(ProfileNameBox.Text) &&
+                ProfilesList.SelectedItem is null)
+            {
+                ClearEditor();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to enumerate displays", ex);
+        }
+        finally
+        {
+            _refreshingMonitors = false;
+        }
+    }
+
+    private void ApplyMonitorOptionsToCombo()
+    {
+        var selected = MonitorCombo.SelectedItem as MonitorOption;
+
+        _suppressEditorEvents = true;
+        try
+        {
+            MonitorCombo.ItemsSource = _monitors;
+
+            if (selected is not null)
+            {
+                MonitorCombo.SelectedItem = _monitors.FirstOrDefault(monitor =>
+                    MonitorDisplayService.IsSameMonitor(selected.Identity, monitor)) ??
+                    _monitors.FirstOrDefault();
+            }
+        }
+        finally
+        {
+            _suppressEditorEvents = false;
+        }
+
+        if (selected is not null)
+        {
+            _suppressEditorEvents = true;
+            try
+            {
+                RebuildResolutionOptions(selected);
+                RebuildRefreshOptions();
+            }
+            finally
+            {
+                _suppressEditorEvents = false;
+            }
+        }
+
+        UpdateProfileActions();
+    }
+
+    private void LoadProfileIntoEditor(string id, bool asCopy)
+    {
+        if (!DisplayProfileStore.TryGetMonitorProfile(id, out var profile) || profile is null)
+        {
+            SetStatus(Localizer.Get("ProfileReadFailed"), isError: true);
+            return;
+        }
+
+        var monitor = _monitors.FirstOrDefault(candidate =>
+            MonitorDisplayService.IsSameMonitor(profile.Monitor, candidate));
+
+        _suppressEditorEvents = true;
+        try
+        {
+            MonitorCombo.SelectedItem = monitor;
+
+            var name = profile.Name;
+            if (asCopy)
+            {
+                name = BuildCopyName(name);
+            }
+
+            ProfileNameBox.Text = name;
+
+            if (monitor is not null)
+            {
+                RebuildResolutionOptions(monitor, profile.Width, profile.Height);
+                RebuildRefreshOptions(profile.Width, profile.Height, profile.RefreshHz);
+            }
+
+            HdrCheck.IsChecked = profile.HdrEnabled == true;
+            HdrCheck.IsEnabled = monitor?.HdrSupported == true;
+        }
+        finally
+        {
+            _suppressEditorEvents = false;
+        }
+
+        _editingId = asCopy ? null : id;
+        _editorDirty = asCopy;
+
+        if (asCopy)
+        {
+            _suppressProfileSelection = true;
+            ProfilesList.SelectedItem = null;
+            _suppressProfileSelection = false;
+        }
+
+        UpdateProfileActions();
+    }
+
+    private void ClearEditor()
+    {
+        _suppressEditorEvents = true;
+        try
+        {
+            ProfileNameBox.Text = string.Empty;
+            HdrCheck.IsChecked = false;
+            HdrCheck.IsEnabled = false;
+
+            var monitor = _monitors.FirstOrDefault(candidate => candidate.IsActive) ?? _monitors.FirstOrDefault();
+            MonitorCombo.SelectedItem = monitor;
+
+            if (monitor is not null)
+            {
+                RebuildResolutionOptions(monitor);
+                RebuildRefreshOptions();
+            }
+            else
+            {
+                ResolutionCombo.ItemsSource = null;
+                RefreshCombo.ItemsSource = null;
+            }
+        }
+        finally
+        {
+            _suppressEditorEvents = false;
+        }
+
+        _editingId = null;
+        _editorDirty = false;
+
+        _suppressProfileSelection = true;
+        ProfilesList.SelectedItem = null;
+        _suppressProfileSelection = false;
+
+        UpdateProfileActions();
+    }
+
+    private void RebuildResolutionOptions(
+        MonitorOption monitor,
+        uint? preferredWidth = null,
+        uint? preferredHeight = null)
+    {
+        var current = ResolutionCombo.SelectedItem as DisplayModeOption;
+        var width = preferredWidth ?? current?.Width;
+        var height = preferredHeight ?? current?.Height;
+
+        var resolutions = monitor.Modes
+            .GroupBy(mode => (mode.Width, mode.Height))
+            .Select(group => group.First())
+            .ToList();
+
+        ResolutionCombo.ItemsSource = resolutions;
+
+        var match = width.HasValue && height.HasValue
+            ? resolutions.FirstOrDefault(mode => mode.Width == width && mode.Height == height)
+            : null;
+
+        ResolutionCombo.SelectedItem = match ?? resolutions.FirstOrDefault();
+    }
+
+    private void RebuildRefreshOptions(
+        uint? width = null,
+        uint? height = null,
+        uint? preferredRefresh = null)
+    {
+        var monitor = MonitorCombo.SelectedItem as MonitorOption;
+        if (monitor is null)
+        {
+            RefreshCombo.ItemsSource = null;
+            return;
+        }
+
+        var resolution = ResolutionCombo.SelectedItem as DisplayModeOption;
+        width ??= resolution?.Width;
+        height ??= resolution?.Height;
+
+        if (!width.HasValue || !height.HasValue)
+        {
+            RefreshCombo.ItemsSource = null;
+            return;
+        }
+
+        var current = preferredRefresh ?? (RefreshCombo.SelectedItem as DisplayModeOption)?.RefreshHz;
+
+        var refreshes = monitor.Modes
+            .Where(mode => mode.Width == width && mode.Height == height)
+            .OrderByDescending(mode => mode.RefreshHz)
+            .ToList();
+
+        RefreshCombo.ItemsSource = refreshes;
+
+        var match = current.HasValue
+            ? refreshes.FirstOrDefault(mode => mode.RefreshHz == current)
+            : null;
+
+        RefreshCombo.SelectedItem = match ?? refreshes.FirstOrDefault();
+    }
+
+    private void MonitorCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEditorEvents || MonitorCombo.SelectedItem is not MonitorOption monitor)
+        {
+            return;
+        }
+
+        _suppressEditorEvents = true;
+        try
+        {
+            RebuildResolutionOptions(monitor);
+            RebuildRefreshOptions();
+            HdrCheck.IsEnabled = monitor.HdrSupported;
+            if (!monitor.HdrSupported)
+            {
+                HdrCheck.IsChecked = false;
+            }
+        }
+        finally
+        {
+            _suppressEditorEvents = false;
+        }
+
+        MarkEditorDirty();
+    }
+
+    private void ResolutionCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEditorEvents)
+        {
+            return;
+        }
+
+        _suppressEditorEvents = true;
+        try
+        {
+            RebuildRefreshOptions();
+        }
+        finally
+        {
+            _suppressEditorEvents = false;
+        }
+
+        MarkEditorDirty();
+    }
+
+    private void RefreshCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEditorEvents)
+        {
+            return;
+        }
+
+        MarkEditorDirty();
+    }
+
+    private string BuildCopyName(string name)
+    {
+        var baseName = string.IsNullOrWhiteSpace(name) ? "Profile" : name;
+        var candidate = Localizer.Format("ProfileCopyName", baseName);
+        var index = 2;
+
+        while (DisplayProfileStore.Exists(candidate))
+        {
+            candidate = Localizer.Format("ProfileCopyNameNumbered", baseName, index);
+            index++;
+        }
+
+        return candidate;
+    }
+
+    private bool TryBuildProfileFromEditor(out MonitorProfileFile profile, out string error)
+    {
+        profile = new MonitorProfileFile();
+        error = string.Empty;
+
+        if (MonitorCombo.SelectedItem is not MonitorOption monitor)
+        {
+            error = Localizer.Get("SelectMonitor");
+            return false;
+        }
+
+        if (ResolutionCombo.SelectedItem is not DisplayModeOption resolution ||
+            RefreshCombo.SelectedItem is not DisplayModeOption refresh)
+        {
+            error = Localizer.Get("SelectMode");
+            return false;
+        }
+
+        profile.Version = 2;
+        profile.Name = ProfileNameBox.Text?.Trim() ?? string.Empty;
+        profile.Monitor = monitor.Identity;
+        profile.Width = resolution.Width;
+        profile.Height = resolution.Height;
+        profile.RefreshHz = refresh.RefreshHz;
+        profile.HdrEnabled = HdrCheck.IsChecked == true;
+        profile.CreatedUtc = DateTime.UtcNow;
+        return true;
+    }
+
+    private bool TrySaveCurrentProfile(out string? savedId)
+    {
+        savedId = null;
+
+        if (!TryBuildProfileFromEditor(out var draft, out var buildError))
+        {
+            SetStatus(buildError, isError: true);
+            return false;
+        }
+
+        if (!DisplayProfileStore.TrySave(_editingId, ProfileNameBox.Text, draft, out savedId, out var errorKey))
+        {
+            SetStatus(Localizer.Get(errorKey ?? "ProfileSaveFailed"), isError: true);
+            return false;
+        }
+
+        _editingId = savedId;
+        _editorDirty = false;
+
+        RefreshProfileList();
+        RefreshProfiles();
+        RebuildRulesList();
+
+        if (!string.IsNullOrWhiteSpace(savedId))
+        {
+            SelectProfileById(savedId);
+        }
+
+        return true;
+    }
+
+    private void SelectProfileById(string id)
+    {
+        var item = _profileItems.FirstOrDefault(candidate =>
+            string.Equals(candidate.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        if (item is null)
+        {
+            return;
+        }
+
+        _suppressProfileSelection = true;
+        ProfilesList.SelectedItem = item;
+        _suppressProfileSelection = false;
+        UpdateProfileActions();
+    }
+
+    private void NewProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        ClearEditor();
+        ProfileNameBox.Focus();
+    }
+
+    private void DuplicateProfile_Click(object? sender, RoutedEventArgs e)
     {
         if (ProfilesList.SelectedItem is not ProfileListItem selected)
         {
@@ -555,17 +939,16 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (DisplayProfileStore.TryRename(selected.Id, ProfileNameBox.Text, out var errorKey))
-        {
-            SetStatus(Localizer.Get("ProfileRenamed"), isError: false);
-            ProfileNameBox.Text = string.Empty;
-            RefreshProfileList();
-            RefreshProfiles();
-            RebuildRulesList();
-            return;
-        }
+        LoadProfileIntoEditor(selected.Id, asCopy: true);
+        ProfileNameBox.Focus();
+    }
 
-        SetStatus(Localizer.Get(errorKey ?? "ProfileRenameFailed"), isError: true);
+    private void SaveProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (TrySaveCurrentProfile(out _))
+        {
+            SetStatus(Localizer.Get("ProfileSaved"), isError: false);
+        }
     }
 
     private void DeleteProfile_Click(object? sender, RoutedEventArgs e)
@@ -585,9 +968,15 @@ public sealed partial class SettingsWindow : Window
         if (DisplayProfileStore.TryDelete(selected.Id, out var errorKey))
         {
             SetStatus(Localizer.Get("ProfileDeleted"), isError: false);
-            ProfileNameBox.Text = string.Empty;
+
+            if (string.Equals(_editingId, selected.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                ClearEditor();
+            }
+
             RefreshProfileList();
             RefreshProfiles();
+            RebuildRulesList();
             return;
         }
 
@@ -596,20 +985,22 @@ public sealed partial class SettingsWindow : Window
 
     private async void ApplyProfile_Click(object? sender, RoutedEventArgs e)
     {
-        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        if (!TryBuildProfileFromEditor(out var profile, out var buildError))
         {
-            SetStatus(Localizer.Get("SelectProfile"), isError: true);
+            SetStatus(buildError, isError: true);
             return;
         }
 
         var (success, errorKey) = await Task.Run(() =>
         {
-            var ok = DisplayProfileStore.TryApply(selected.Id, out var error);
+            var ok = MonitorDisplayService.TryApply(profile, out var error);
             return (ok, error);
         });
 
         SetStatus(
-            success ? Localizer.Get("ProfileApplied") : Localizer.Get(errorKey ?? "ProfileApplyFailed"),
+            success
+                ? Localizer.Get("ProfileApplied")
+                : Localizer.Get(errorKey == "MonitorNotConnected" ? "MonitorNotConnected" : "ProfileApplyFailed"),
             isError: !success);
     }
 
@@ -620,9 +1011,8 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        if (!TrySaveCurrentProfile(out var savedId) || string.IsNullOrWhiteSpace(savedId))
         {
-            SetStatus(Localizer.Get("SelectProfile"), isError: true);
             return;
         }
 
@@ -630,19 +1020,21 @@ public sealed partial class SettingsWindow : Window
         await _saveGate.WaitAsync();
 
         var previous = _working.ConsoleMode;
+        var displayName = DisplayProfileStore.GetDisplayName(savedId) ?? ProfileNameBox.Text?.Trim() ?? savedId;
 
         try
         {
-            _working.ConsoleMode = selected.Id;
+            _working.ConsoleMode = savedId;
             _working.DesktopMode = DisplayProfileStore.DesktopProfileId;
 
             if (await PersistAsync())
             {
                 RefreshProfileList();
+                SelectProfileById(savedId);
 
                 if (!_isClosed)
                 {
-                    SetStatus(Localizer.Format("ConsoleProfileAssigned", selected.Name), isError: false);
+                    SetStatus(Localizer.Format("ConsoleProfileAssigned", displayName), isError: false);
                 }
             }
             else
@@ -907,6 +1299,11 @@ public sealed partial class SettingsWindow : Window
         if (Tabs.SelectedItem == ProfilesTab)
         {
             RefreshProfileList();
+
+            if (_monitors.Count == 0)
+            {
+                _ = RefreshMonitorsAsync();
+            }
         }
         else if (Tabs.SelectedItem == LogTab)
         {
