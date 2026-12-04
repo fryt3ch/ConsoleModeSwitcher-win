@@ -134,7 +134,7 @@
 
   <data name="TabProfiles" xml:space="preserve"><value>Профили</value></data>
   <data name="ProfilesTitle" xml:space="preserve"><value>Профили дисплеев</value></data>
-  <data name="ProfilesDescription" xml:space="preserve"><value>Создайте профиль из текущей конфигурации, затем назначьте его для режима консоли или рабочего стола.</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Расставьте дисплеи перетаскиванием, выберите основной и режимы для каждого. Дисплеи, не включённые в профиль, отключаются.</value></data>
   <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Профили хранятся в %APPDATA%\ConsoleModeSwitcher\profiles. Наведите на профиль, чтобы увидеть его параметры.</value></data>
   <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Имя профиля</value></data>
   <data name="CreateFromCurrent" xml:space="preserve"><value>Создать новый</value></data>
@@ -206,4 +206,62 @@
   <data name="Maximize" xml:space="preserve"><value>Развернуть</value></data>
   <data name="Restore" xml:space="preserve"><value>Восстановить</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Закрыть</value></data>
+
+  <data name="ProfileNameLabel" xml:space="preserve"><value>Имя профиля</value></data>
+  <data name="MonitorLabel" xml:space="preserve"><value>Дисплей</value></data>
+  <data name="MonitorTooltip" xml:space="preserve"><value>Дисплей, который используется в режиме консоли. Остальные дисплеи отключаются.</value></data>
+  <data name="MonitorPlaceholder" xml:space="preserve"><value>Выберите дисплей</value></data>
+  <data name="ResolutionLabel" xml:space="preserve"><value>Разрешение</value></data>
+  <data name="ResolutionTooltip" xml:space="preserve"><value>Разрешение для этого профиля.</value></data>
+  <data name="RefreshLabel" xml:space="preserve"><value>Частота</value></data>
+  <data name="RefreshTooltip" xml:space="preserve"><value>Частота обновления для этого профиля.</value></data>
+  <data name="HdrProfileLabel" xml:space="preserve"><value>HDR</value></data>
+  <data name="HdrProfileTooltip" xml:space="preserve"><value>Включить HDR для этого профиля, если дисплей поддерживает.</value></data>
+  <data name="NewProfile" xml:space="preserve"><value>Новый</value></data>
+  <data name="NewProfileTooltip" xml:space="preserve"><value>Создать новый профиль дисплея.</value></data>
+  <data name="DuplicateProfile" xml:space="preserve"><value>Дублировать</value></data>
+  <data name="DuplicateProfileTooltip" xml:space="preserve"><value>Создать новый профиль на основе выбранного.</value></data>
+  <data name="SaveProfile" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="SaveProfileTooltip" xml:space="preserve"><value>Сохранить профиль.</value></data>
+  <data name="SelectMonitor" xml:space="preserve"><value>Выберите дисплей.</value></data>
+  <data name="SelectMode" xml:space="preserve"><value>Выберите разрешение и частоту обновления.</value></data>
+  <data name="ProfileSaved" xml:space="preserve"><value>Профиль сохранён</value></data>
+  <data name="ProfileCopyName" xml:space="preserve"><value>{0} (копия)</value></data>
+  <data name="ProfileCopyNameNumbered" xml:space="preserve"><value>{0} (копия {1})</value></data>
+  <data name="MonitorNotConnected" xml:space="preserve"><value>Выбранный дисплей не подключён.</value></data>
+
+  <data name="SectionAudio" xml:space="preserve"><value>Звук</value></data>
+  <data name="AudioOutputLabel" xml:space="preserve"><value>Аудиовыход</value></data>
+  <data name="AudioOutputTooltip" xml:space="preserve"><value>Переключать аудиовыход при применении профиля. Выберите «Не менять», чтобы не трогать его.</value></data>
+  <data name="AudioDoNotChange" xml:space="preserve"><value>Не менять</value></data>
+  <data name="AudioBlacklistLabel" xml:space="preserve"><value>Не переключать, пока активно</value></data>
+  <data name="AudioBlacklistTooltip" xml:space="preserve"><value>Если текущий выход по умолчанию — одно из этих устройств, переключение пропускается. Оно произойдёт позже, когда устройство отключится.</value></data>
+  <data name="AudioBlacklistHint" xml:space="preserve"><value>Переключение откладывается, пока одно из этих устройств является выходом по умолчанию, и выполняется после его отключения.</value></data>
+  <data name="AudioDeviceFallback" xml:space="preserve"><value>Аудиоустройство</value></data>
+  <data name="AudioStateDisabled" xml:space="preserve"><value>отключено</value></data>
+  <data name="AudioStateUnplugged" xml:space="preserve"><value>не подключено</value></data>
+  <data name="AudioStateNotPresent" xml:space="preserve"><value>не подключено</value></data>
+  <data name="ProfileTooltipAudio" xml:space="preserve"><value>Звук: {0}</value></data>
+  <data name="ProfileTooltipAudioOff" xml:space="preserve"><value>Звук: не менять</value></data>
+  <data name="ProfileTooltipAudioSkip" xml:space="preserve"><value>Не переключать, если активно: {0}</value></data>
+
+  <data name="LayoutHint" xml:space="preserve"><value>Перетаскивайте дисплеи, чтобы расставить их. Они прилипают к краям других дисплеев; наложение запрещено. Основной дисплей закреплён в начале координат — перемещайте остальные вокруг него или сделайте основным другой дисплей.</value></data>
+  <data name="MakePrimary" xml:space="preserve"><value>Сделать основным</value></data>
+  <data name="PrimaryLabel" xml:space="preserve"><value>Основной</value></data>
+  <data name="PrimaryRequired" xml:space="preserve"><value>Выберите ровно один основной дисплей.</value></data>
+  <data name="NoEnabledDisplays" xml:space="preserve"><value>Включите хотя бы один дисплей.</value></data>
+  <data name="LayoutOverlap" xml:space="preserve"><value>Дисплеи перекрываются. Расставьте их без наложения.</value></data>
+  <data name="DisplayNotConnected" xml:space="preserve"><value>Дисплей не подключён.</value></data>
+  <data name="LayoutDisconnected" xml:space="preserve"><value>Дисплеи должны образовывать единую раскладку. Сдвиньте их так, чтобы края соприкасались.</value></data>
+
+  <data name="DisableBigPictureIntroLabel" xml:space="preserve"><value>Отключить интро Steam Big Picture</value></data>
+  <data name="DisableBigPictureIntroTooltip" xml:space="preserve"><value>Заменяет стартовое видео Big Picture пустым. При выключении возвращает оригинальное видео. Для применения перезапустите Steam.</value></data>
+  <data name="SteamIntroEnabled" xml:space="preserve"><value>Интро Big Picture отключено</value></data>
+  <data name="SteamIntroDisabled" xml:space="preserve"><value>Интро Big Picture восстановлено</value></data>
+  <data name="SteamNotFound" xml:space="preserve"><value>Установка Steam не найдена.</value></data>
+  <data name="SteamIntroEnableFailed" xml:space="preserve"><value>Не удалось отключить интро Big Picture.</value></data>
+  <data name="SteamIntroRestoreFailed" xml:space="preserve"><value>Не удалось восстановить оригинальное интро Big Picture.</value></data>
+  <data name="SteamIntroRestartRequired" xml:space="preserve"><value>Перезапустите Steam, чтобы применить изменения.</value></data>
+  <data name="HideSteamOnDesktopExitLabel" xml:space="preserve"><value>Скрывать Steam в трей при выходе из режима консоли</value></data>
+  <data name="HideSteamOnDesktopExitTooltip" xml:space="preserve"><value>Скрывает окно Steam после возврата в режим рабочего стола. Steam продолжает работать в трее.</value></data>
 </root>

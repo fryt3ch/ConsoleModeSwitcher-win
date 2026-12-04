@@ -20,6 +20,7 @@ public sealed partial class SettingsWindow : Window
     private readonly Func<string, Task> _onThemeChanged;
     private readonly Func<Task> _onToggleMonitoring;
     private readonly Func<Dictionary<string, string>, Task> _onGameRulesChanged;
+    private readonly Func<bool, Task<string?>> _onSteamIntroChanged;
     private readonly IEngineStatusProvider _engineStatus;
     private readonly Dictionary<string, string> _allRules;
     private readonly ConcurrentQueue<string> _logQueue = new();
@@ -43,7 +44,22 @@ public sealed partial class SettingsWindow : Window
     private bool _refreshingProfileList;
     private bool _suppressProfileSelection;
     private bool _togglingMonitoring;
+    private bool _togglingSteamIntro;
     private List<ProfileListItem> _profileItems = new();
+
+    private string? _editingId;
+    private bool _editorDirty;
+    private bool _suppressEditorEvents;
+    private bool _refreshingMonitors;
+    private bool _layoutInitialized;
+    private List<MonitorOption> _monitors = new();
+
+    private const string NoAudioDeviceId = "";
+    private bool _refreshingAudio;
+    private bool _suppressAudioEvents;
+    private List<AudioDeviceInfo> _audioDevices = new();
+    private List<AudioDeviceOption> _audioOptions = new();
+    private List<AudioDeviceChoice> _audioChoices = new();
 
     public SettingsWindow(
         AppSettings settings,
@@ -52,6 +68,7 @@ public sealed partial class SettingsWindow : Window
         Func<string, Task> onThemeChanged,
         Func<Task> onToggleMonitoring,
         Func<Dictionary<string, string>, Task> onGameRulesChanged,
+        Func<bool, Task<string?>> onSteamIntroChanged,
         IEngineStatusProvider engineStatus)
     {
         _working = settings;
@@ -69,6 +86,7 @@ public sealed partial class SettingsWindow : Window
         _onThemeChanged = onThemeChanged;
         _onToggleMonitoring = onToggleMonitoring;
         _onGameRulesChanged = onGameRulesChanged;
+        _onSteamIntroChanged = onSteamIntroChanged;
         _engineStatus = engineStatus;
 
         InitializeComponent();
@@ -94,8 +112,13 @@ public sealed partial class SettingsWindow : Window
         RequireSteamCheck.Click += (_, _) => QueueAutoSave();
         ApplyDesktopOnStartCheck.Click += (_, _) => QueueAutoSave();
         AutostartCheck.Click += (_, _) => QueueAutoSave();
+        HideSteamOnDesktopExitCheck.Click += (_, _) => QueueAutoSave();
+        DisableBigPictureIntroCheck.Click += DisableBigPictureIntroCheck_Click;
         TVAutoHomeCheck.Click += (_, _) => QueueAutoSave();
         TVAutoOffCheck.Click += (_, _) => QueueAutoSave();
+
+        ProfileNameBox.TextChanged += (_, _) => MarkEditorDirty();
+        LayoutEditor.Changed += (_, _) => MarkEditorDirty();
 
         GracePeriodBox.ValueChanged += (_, _) => QueueAutoSave();
         WinHoldBox.ValueChanged += (_, _) => QueueAutoSave();
@@ -146,6 +169,8 @@ public sealed partial class SettingsWindow : Window
         RefreshProfiles();
         RefreshProfileList();
         _ = RefreshGamesAsync();
+        _ = RefreshMonitorsAsync();
+        _ = RefreshAudioDevicesAsync();
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -261,6 +286,8 @@ public sealed partial class SettingsWindow : Window
         RequireSteamCheck.IsChecked = _working.RequireSteam;
         ApplyDesktopOnStartCheck.IsChecked = _working.ApplyDesktopOnStart;
         AutostartCheck.IsChecked = AutostartService.IsEnabled();
+        DisableBigPictureIntroCheck.IsChecked = _working.DisableBigPictureIntro;
+        HideSteamOnDesktopExitCheck.IsChecked = _working.HideSteamOnDesktopExit;
 
         TVControlCheck.IsChecked = _working.TVControl;
         HAServerBox.Text = _working.HAServer;
@@ -505,7 +532,7 @@ public sealed partial class SettingsWindow : Window
 
         if (ProfilesList.SelectedItem is ProfileListItem item)
         {
-            ProfileNameBox.Text = item.Name;
+            LoadProfileIntoEditor(item.Id, asCopy: false);
         }
 
         UpdateProfileActions();
@@ -516,7 +543,7 @@ public sealed partial class SettingsWindow : Window
         if (ApplyProfileButton is null ||
             SetConsoleProfileButton is null ||
             ClearConsoleProfileButton is null ||
-            RenameProfileButton is null ||
+            DuplicateProfileButton is null ||
             DeleteProfileButton is null)
         {
             return;
@@ -526,28 +553,537 @@ public sealed partial class SettingsWindow : Window
         var hasSelection = selected is not null;
         var isConsole = selected?.IsConsole == true;
 
-        ApplyProfileButton.IsVisible = hasSelection;
+        DuplicateProfileButton.IsVisible = hasSelection;
         SetConsoleProfileButton.IsVisible = hasSelection && !isConsole;
         ClearConsoleProfileButton.IsVisible = hasSelection && isConsole;
-        RenameProfileButton.IsVisible = hasSelection;
         DeleteProfileButton.IsVisible = hasSelection;
     }
 
-    private void CreateProfile_Click(object? sender, RoutedEventArgs e)
+    private void MarkEditorDirty()
     {
-        if (DisplayProfileStore.TryCreateFromCurrent(ProfileNameBox.Text, out var errorKey))
+        if (_suppressEditorEvents)
         {
-            SetStatus(Localizer.Get("ProfileCreated"), isError: false);
-            ProfileNameBox.Text = string.Empty;
-            RefreshProfileList();
-            RefreshProfiles();
             return;
         }
 
-        SetStatus(Localizer.Get(errorKey ?? "ProfileSaveFailed"), isError: true);
+        _editorDirty = true;
     }
 
-    private void RenameProfile_Click(object? sender, RoutedEventArgs e)
+    private async Task RefreshMonitorsAsync()
+    {
+        if (_refreshingMonitors || _isClosed)
+        {
+            return;
+        }
+
+        _refreshingMonitors = true;
+
+        try
+        {
+            var monitors = await Task.Run(MonitorDisplayService.GetMonitors);
+            if (_isClosed)
+            {
+                return;
+            }
+
+            _monitors = monitors.ToList();
+            LayoutEditor.SetMonitors(_monitors);
+
+            if (!_layoutInitialized && _monitors.Count > 0)
+            {
+                _layoutInitialized = true;
+                LayoutEditor.LoadCurrent();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to enumerate displays", ex);
+        }
+        finally
+        {
+            _refreshingMonitors = false;
+        }
+    }
+
+    private async Task RefreshAudioDevicesAsync()
+    {
+        if (_refreshingAudio || _isClosed || AudioOutputCombo.IsDropDownOpen)
+        {
+            return;
+        }
+
+        _refreshingAudio = true;
+
+        try
+        {
+            var devices = await Task.Run(AudioSwitchService.GetDevices);
+            if (_isClosed || AudioOutputCombo.IsDropDownOpen)
+            {
+                return;
+            }
+
+            if (SameAudioDevices(_audioDevices, devices))
+            {
+                return;
+            }
+
+            var target = AudioOutputCombo.SelectedItem as AudioDeviceOption;
+            var blacklist = _audioChoices
+                .Where(choice => choice.IsBlacklisted)
+                .Select(choice => new AudioEndpointRef { Id = choice.Id, Name = choice.Name })
+                .ToList();
+
+            _audioDevices = devices.ToList();
+            BuildAudioLists(_audioDevices, target?.Id, blacklist, target?.Name);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to enumerate audio devices", ex);
+        }
+        finally
+        {
+            _refreshingAudio = false;
+        }
+    }
+
+    private static bool SameAudioDevices(
+        IReadOnlyList<AudioDeviceInfo> left,
+        IReadOnlyList<AudioDeviceInfo> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].Name, right[i].Name, StringComparison.Ordinal) ||
+                left[i].State != right[i].State ||
+                left[i].IsDefault != right[i].IsDefault)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void BuildAudioLists(
+        IReadOnlyList<AudioDeviceInfo> devices,
+        string? targetId,
+        IReadOnlyList<AudioEndpointRef>? blacklist,
+        string? targetNameFallback = null)
+    {
+        var knownIds = new HashSet<string>(
+            devices.Select(device => device.Id),
+            StringComparer.OrdinalIgnoreCase);
+
+        var blockedIds = new HashSet<string>(
+            blacklist?.Select(device => device.Id) ?? Enumerable.Empty<string>(),
+            StringComparer.OrdinalIgnoreCase);
+
+        var options = new List<AudioDeviceOption>
+        {
+            new()
+            {
+                Id = NoAudioDeviceId,
+                Name = string.Empty,
+                DisplayName = Localizer.Get("AudioDoNotChange"),
+            },
+        };
+
+        foreach (var device in devices)
+        {
+            options.Add(new AudioDeviceOption
+            {
+                Id = device.Id,
+                Name = device.Name,
+                DisplayName = FormatAudioDeviceName(device.Name, device.State),
+                IsAvailable = device.State == AudioDeviceState.Active,
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(targetId) && !knownIds.Contains(targetId))
+        {
+            var name = string.IsNullOrWhiteSpace(targetNameFallback) ? targetId : targetNameFallback;
+            options.Add(new AudioDeviceOption
+            {
+                Id = targetId,
+                Name = name,
+                DisplayName = FormatAudioUnavailable(name),
+                IsAvailable = false,
+            });
+        }
+
+        var choices = devices
+            .Select(device => new AudioDeviceChoice
+            {
+                Id = device.Id,
+                Name = device.Name,
+                DisplayName = FormatAudioDeviceName(device.Name, device.State),
+                IsAvailable = device.State == AudioDeviceState.Active,
+            })
+            .ToList();
+
+        if (blacklist is not null)
+        {
+            foreach (var device in blacklist)
+            {
+                if (string.IsNullOrWhiteSpace(device.Id) || knownIds.Contains(device.Id))
+                {
+                    continue;
+                }
+
+                choices.Add(new AudioDeviceChoice
+                {
+                    Id = device.Id,
+                    Name = device.Name,
+                    DisplayName = FormatAudioUnavailable(
+                        string.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name),
+                    IsAvailable = false,
+                });
+            }
+        }
+
+        foreach (var choice in choices)
+        {
+            choice.IsBlacklisted = blockedIds.Contains(choice.Id);
+        }
+
+        var editorOffset = ProfileEditorScroll.Offset;
+        var audioOffset = AudioBlacklistScroll.Offset;
+
+        _suppressAudioEvents = true;
+        try
+        {
+            if (SameAudioOptions(_audioOptions, options))
+            {
+                AudioOutputCombo.SelectedItem = _audioOptions.FirstOrDefault(option =>
+                    string.Equals(option.Id, targetId, StringComparison.OrdinalIgnoreCase)) ??
+                    _audioOptions.FirstOrDefault();
+            }
+            else
+            {
+                _audioOptions = options;
+                AudioOutputCombo.ItemsSource = options;
+                AudioOutputCombo.SelectedItem = options.FirstOrDefault(option =>
+                    string.Equals(option.Id, targetId, StringComparison.OrdinalIgnoreCase)) ?? options[0];
+            }
+
+            if (SameAudioChoices(_audioChoices, choices))
+            {
+                foreach (var choice in _audioChoices)
+                {
+                    choice.IsBlacklisted = blockedIds.Contains(choice.Id);
+                }
+            }
+            else
+            {
+                _audioChoices = choices;
+                AudioBlacklistList.ItemsSource = choices;
+            }
+        }
+        finally
+        {
+            _suppressAudioEvents = false;
+        }
+
+        UpdateAudioEnabled();
+        RestoreEditorScroll(editorOffset, audioOffset);
+    }
+
+    private static bool SameAudioOptions(
+        IReadOnlyList<AudioDeviceOption> left,
+        IReadOnlyList<AudioDeviceOption> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].DisplayName, right[i].DisplayName, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool SameAudioChoices(
+        IReadOnlyList<AudioDeviceChoice> left,
+        IReadOnlyList<AudioDeviceChoice> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].DisplayName, right[i].DisplayName, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void RestoreEditorScroll(Vector editorOffset, Vector audioOffset)
+    {
+        if (editorOffset != default)
+        {
+            Dispatcher.UIThread.Post(
+                () => ProfileEditorScroll.Offset = editorOffset,
+                DispatcherPriority.Background);
+        }
+
+        if (audioOffset != default)
+        {
+            Dispatcher.UIThread.Post(
+                () => AudioBlacklistScroll.Offset = audioOffset,
+                DispatcherPriority.Background);
+        }
+    }
+
+    private void AudioOutputCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressAudioEvents)
+        {
+            return;
+        }
+
+        if (AudioOutputCombo.SelectedItem is AudioDeviceOption selected &&
+            selected.Id.Length > 0)
+        {
+            var choice = _audioChoices.FirstOrDefault(candidate =>
+                string.Equals(candidate.Id, selected.Id, StringComparison.OrdinalIgnoreCase));
+
+            if (choice is { IsBlacklisted: true })
+            {
+                choice.IsBlacklisted = false;
+            }
+        }
+
+        UpdateAudioEnabled();
+        MarkEditorDirty();
+    }
+
+    private void UpdateAudioEnabled()
+    {
+        var target = AudioOutputCombo.SelectedItem as AudioDeviceOption;
+        AudioBlacklistPanel.IsEnabled =
+            target is not null && !string.Equals(target.Id, NoAudioDeviceId, StringComparison.Ordinal);
+    }
+
+    private static string FormatAudioDeviceName(string name, AudioDeviceState state)
+    {
+        var display = string.IsNullOrWhiteSpace(name) ? Localizer.Get("AudioDeviceFallback") : name;
+
+        if (state == AudioDeviceState.Active)
+        {
+            return display;
+        }
+
+        var key = state switch
+        {
+            AudioDeviceState.Disabled => "AudioStateDisabled",
+            AudioDeviceState.Unplugged => "AudioStateUnplugged",
+            _ => "AudioStateNotPresent",
+        };
+
+        return $"{display} ({Localizer.Get(key)})";
+    }
+
+    private static string FormatAudioUnavailable(string name) =>
+        $"{name} ({Localizer.Get("AudioStateNotPresent")})";
+
+    private void LoadProfileIntoEditor(string id, bool asCopy)
+    {
+        if (!DisplayProfileStore.TryGetMonitorProfile(id, out var profile) || profile is null)
+        {
+            SetStatus(Localizer.Get("ProfileReadFailed"), isError: true);
+            return;
+        }
+
+        _suppressEditorEvents = true;
+        try
+        {
+            var name = profile.Name;
+            if (asCopy)
+            {
+                name = BuildCopyName(name);
+            }
+
+            ProfileNameBox.Text = name;
+            LayoutEditor.LoadProfile(profile);
+            BuildAudioLists(
+                _audioDevices,
+                profile.AudioDevice?.Id,
+                profile.AudioBlacklist,
+                profile.AudioDevice?.Name);
+        }
+        finally
+        {
+            _suppressEditorEvents = false;
+        }
+
+        _editingId = asCopy ? null : id;
+        _editorDirty = asCopy;
+        _layoutInitialized = true;
+
+        if (asCopy)
+        {
+            _suppressProfileSelection = true;
+            ProfilesList.SelectedItem = null;
+            _suppressProfileSelection = false;
+        }
+
+        UpdateProfileActions();
+    }
+
+    private void ClearEditor()
+    {
+        _suppressEditorEvents = true;
+        try
+        {
+            ProfileNameBox.Text = string.Empty;
+            LayoutEditor.LoadCurrent();
+            BuildAudioLists(_audioDevices, null, null);
+        }
+        finally
+        {
+            _suppressEditorEvents = false;
+        }
+
+        _editingId = null;
+        _editorDirty = false;
+        _layoutInitialized = _monitors.Count > 0;
+
+        _suppressProfileSelection = true;
+        ProfilesList.SelectedItem = null;
+        _suppressProfileSelection = false;
+
+        UpdateProfileActions();
+    }
+
+    private string BuildCopyName(string name)
+    {
+        var baseName = string.IsNullOrWhiteSpace(name) ? "Profile" : name;
+        var candidate = Localizer.Format("ProfileCopyName", baseName);
+        var index = 2;
+
+        while (DisplayProfileStore.Exists(candidate))
+        {
+            candidate = Localizer.Format("ProfileCopyNameNumbered", baseName, index);
+            index++;
+        }
+
+        return candidate;
+    }
+
+    private bool TryBuildProfileFromEditor(out MonitorProfileFile profile, out string error)
+    {
+        profile = new MonitorProfileFile();
+        error = string.Empty;
+
+        if (!LayoutEditor.TryBuild(out var monitors, out var layoutError))
+        {
+            error = layoutError;
+            return false;
+        }
+
+        profile.Version = 3;
+        profile.Name = ProfileNameBox.Text?.Trim() ?? string.Empty;
+        profile.Monitors = monitors;
+
+        var audioTarget = AudioOutputCombo.SelectedItem as AudioDeviceOption;
+        if (audioTarget is null || string.Equals(audioTarget.Id, NoAudioDeviceId, StringComparison.Ordinal))
+        {
+            profile.AudioDevice = null;
+        }
+        else
+        {
+            profile.AudioDevice = new AudioEndpointRef
+            {
+                Id = audioTarget.Id,
+                Name = audioTarget.Name,
+            };
+        }
+
+        var audioDeviceId = profile.AudioDevice?.Id;
+        profile.AudioBlacklist = string.IsNullOrWhiteSpace(audioDeviceId)
+            ? new List<AudioEndpointRef>()
+            : _audioChoices
+                .Where(choice => choice.IsBlacklisted &&
+                                 !string.Equals(choice.Id, audioDeviceId, StringComparison.OrdinalIgnoreCase))
+                .Select(choice => new AudioEndpointRef { Id = choice.Id, Name = choice.Name })
+                .ToList();
+
+        profile.CreatedUtc = DateTime.UtcNow;
+        return true;
+    }
+
+    private bool TrySaveCurrentProfile(out string? savedId)
+    {
+        savedId = null;
+
+        if (!TryBuildProfileFromEditor(out var draft, out var buildError))
+        {
+            SetStatus(buildError, isError: true);
+            return false;
+        }
+
+        if (!DisplayProfileStore.TrySave(_editingId, ProfileNameBox.Text, draft, out savedId, out var errorKey))
+        {
+            SetStatus(Localizer.Get(errorKey ?? "ProfileSaveFailed"), isError: true);
+            return false;
+        }
+
+        _editingId = savedId;
+        _editorDirty = false;
+
+        RefreshProfileList();
+        RefreshProfiles();
+        RebuildRulesList();
+
+        if (!string.IsNullOrWhiteSpace(savedId))
+        {
+            SelectProfileById(savedId);
+        }
+
+        return true;
+    }
+
+    private void SelectProfileById(string id)
+    {
+        var item = _profileItems.FirstOrDefault(candidate =>
+            string.Equals(candidate.Id, id, StringComparison.OrdinalIgnoreCase));
+
+        if (item is null)
+        {
+            return;
+        }
+
+        _suppressProfileSelection = true;
+        ProfilesList.SelectedItem = item;
+        _suppressProfileSelection = false;
+        UpdateProfileActions();
+    }
+
+    private void NewProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        ClearEditor();
+        ProfileNameBox.Focus();
+    }
+
+    private void DuplicateProfile_Click(object? sender, RoutedEventArgs e)
     {
         if (ProfilesList.SelectedItem is not ProfileListItem selected)
         {
@@ -555,17 +1091,16 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (DisplayProfileStore.TryRename(selected.Id, ProfileNameBox.Text, out var errorKey))
-        {
-            SetStatus(Localizer.Get("ProfileRenamed"), isError: false);
-            ProfileNameBox.Text = string.Empty;
-            RefreshProfileList();
-            RefreshProfiles();
-            RebuildRulesList();
-            return;
-        }
+        LoadProfileIntoEditor(selected.Id, asCopy: true);
+        ProfileNameBox.Focus();
+    }
 
-        SetStatus(Localizer.Get(errorKey ?? "ProfileRenameFailed"), isError: true);
+    private void SaveProfile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (TrySaveCurrentProfile(out _))
+        {
+            SetStatus(Localizer.Get("ProfileSaved"), isError: false);
+        }
     }
 
     private void DeleteProfile_Click(object? sender, RoutedEventArgs e)
@@ -585,9 +1120,15 @@ public sealed partial class SettingsWindow : Window
         if (DisplayProfileStore.TryDelete(selected.Id, out var errorKey))
         {
             SetStatus(Localizer.Get("ProfileDeleted"), isError: false);
-            ProfileNameBox.Text = string.Empty;
+
+            if (string.Equals(_editingId, selected.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                ClearEditor();
+            }
+
             RefreshProfileList();
             RefreshProfiles();
+            RebuildRulesList();
             return;
         }
 
@@ -596,20 +1137,22 @@ public sealed partial class SettingsWindow : Window
 
     private async void ApplyProfile_Click(object? sender, RoutedEventArgs e)
     {
-        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        if (!TryBuildProfileFromEditor(out var profile, out var buildError))
         {
-            SetStatus(Localizer.Get("SelectProfile"), isError: true);
+            SetStatus(buildError, isError: true);
             return;
         }
 
         var (success, errorKey) = await Task.Run(() =>
         {
-            var ok = DisplayProfileStore.TryApply(selected.Id, out var error);
+            var ok = DisplayProfileStore.TryApplyDraft(profile, out var error);
             return (ok, error);
         });
 
         SetStatus(
-            success ? Localizer.Get("ProfileApplied") : Localizer.Get(errorKey ?? "ProfileApplyFailed"),
+            success
+                ? Localizer.Get("ProfileApplied")
+                : Localizer.Get(errorKey == "MonitorNotConnected" ? "MonitorNotConnected" : "ProfileApplyFailed"),
             isError: !success);
     }
 
@@ -620,9 +1163,8 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        if (ProfilesList.SelectedItem is not ProfileListItem selected)
+        if (!TrySaveCurrentProfile(out var savedId) || string.IsNullOrWhiteSpace(savedId))
         {
-            SetStatus(Localizer.Get("SelectProfile"), isError: true);
             return;
         }
 
@@ -630,19 +1172,21 @@ public sealed partial class SettingsWindow : Window
         await _saveGate.WaitAsync();
 
         var previous = _working.ConsoleMode;
+        var displayName = DisplayProfileStore.GetDisplayName(savedId) ?? ProfileNameBox.Text?.Trim() ?? savedId;
 
         try
         {
-            _working.ConsoleMode = selected.Id;
+            _working.ConsoleMode = savedId;
             _working.DesktopMode = DisplayProfileStore.DesktopProfileId;
 
             if (await PersistAsync())
             {
                 RefreshProfileList();
+                SelectProfileById(savedId);
 
                 if (!_isClosed)
                 {
-                    SetStatus(Localizer.Format("ConsoleProfileAssigned", selected.Name), isError: false);
+                    SetStatus(Localizer.Format("ConsoleProfileAssigned", displayName), isError: false);
                 }
             }
             else
@@ -818,7 +1362,8 @@ public sealed partial class SettingsWindow : Window
             .Select(pair => new GameRuleItem(
                 pair.Key,
                 ResolveGameDisplay(pair.Key),
-                DisplayProfileStore.GetDisplayName(pair.Value) ?? pair.Value))
+                DisplayProfileStore.GetDisplayName(pair.Value) ?? pair.Value,
+                DisplayProfileStore.GetProfileSummary(pair.Value)))
             .ToList();
 
         RulesList.ItemsSource = items;
@@ -907,6 +1452,12 @@ public sealed partial class SettingsWindow : Window
         if (Tabs.SelectedItem == ProfilesTab)
         {
             RefreshProfileList();
+            _ = RefreshAudioDevicesAsync();
+
+            if (_monitors.Count == 0)
+            {
+                _ = RefreshMonitorsAsync();
+            }
         }
         else if (Tabs.SelectedItem == LogTab)
         {
@@ -915,6 +1466,57 @@ public sealed partial class SettingsWindow : Window
         else if (Tabs.SelectedItem == GeneralTab)
         {
             RefreshProfiles();
+        }
+    }
+
+    private async void DisableBigPictureIntroCheck_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_togglingSteamIntro || _suppressAutoSave || _isClosed)
+        {
+            return;
+        }
+
+        var desired = DisableBigPictureIntroCheck.IsChecked == true;
+        _togglingSteamIntro = true;
+        DisableBigPictureIntroCheck.IsEnabled = false;
+
+        try
+        {
+            var errorKey = await _onSteamIntroChanged(desired);
+
+            if (!string.IsNullOrWhiteSpace(errorKey))
+            {
+                DisableBigPictureIntroCheck.IsChecked = !desired;
+                SetStatus(Localizer.Get(errorKey), isError: true);
+                QueueAutoSave();
+                return;
+            }
+
+            var status = Localizer.Get(desired ? "SteamIntroEnabled" : "SteamIntroDisabled");
+
+            if (SteamIntroService.IsSteamRunning())
+            {
+                status += " " + Localizer.Get("SteamIntroRestartRequired");
+                SetStatus(status, isError: false, duration: TimeSpan.FromSeconds(10));
+            }
+            else
+            {
+                SetStatus(status, isError: false);
+            }
+
+            QueueAutoSave();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to change the Steam Big Picture intro state", ex);
+            DisableBigPictureIntroCheck.IsChecked = !desired;
+            SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            QueueAutoSave();
+        }
+        finally
+        {
+            DisableBigPictureIntroCheck.IsEnabled = true;
+            _togglingSteamIntro = false;
         }
     }
 
@@ -1468,6 +2070,8 @@ public sealed partial class SettingsWindow : Window
         settings.AutoSwitch = AutoSwitchCheck.IsChecked == true;
         settings.RequireSteam = RequireSteamCheck.IsChecked == true;
         settings.ApplyDesktopOnStart = ApplyDesktopOnStartCheck.IsChecked == true;
+        settings.DisableBigPictureIntro = DisableBigPictureIntroCheck.IsChecked == true;
+        settings.HideSteamOnDesktopExit = HideSteamOnDesktopExitCheck.IsChecked == true;
 
         settings.TVControl = TVControlCheck.IsChecked == true;
         settings.HAServer = HAServerBox.Text?.Trim() ?? string.Empty;
@@ -1536,7 +2140,7 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    private void SetStatus(string text, bool isError)
+    private void SetStatus(string text, bool isError, TimeSpan? duration = null)
     {
         _statusTimer?.Stop();
         _statusFadeTimer?.Stop();
@@ -1557,7 +2161,7 @@ public sealed partial class SettingsWindow : Window
         StatusPanel.IsVisible = true;
 
         _statusTimer ??= new DispatcherTimer();
-        _statusTimer.Interval = TimeSpan.FromSeconds(isError ? 5 : 3);
+        _statusTimer.Interval = duration ?? TimeSpan.FromSeconds(isError ? 5 : 3);
         _statusTimer.Tick -= OnStatusTimerTick;
         _statusTimer.Tick += OnStatusTimerTick;
         _statusTimer.Start();

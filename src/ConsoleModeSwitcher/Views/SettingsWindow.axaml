@@ -5,6 +5,7 @@
     xmlns:loc="using:ConsoleModeSwitcher.Localization"
     xmlns:models="using:ConsoleModeSwitcher.Models"
     xmlns:services="using:ConsoleModeSwitcher.Services"
+    xmlns:views="using:ConsoleModeSwitcher.Views"
     Title="{Binding [WindowTitle], Source={x:Static loc:Localizer.Instance}}"
     Width="1000" Height="820"
     MinWidth="820" MinHeight="600"
@@ -263,6 +264,12 @@
                                         <CheckBox x:Name="ApplyDesktopOnStartCheck"
                                                   Content="{Binding [ApplyDesktopOnStartLabel], Source={x:Static loc:Localizer.Instance}}"
                                                   ToolTip.Tip="{Binding [ApplyDesktopOnStartTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <CheckBox x:Name="DisableBigPictureIntroCheck"
+                                                  Content="{Binding [DisableBigPictureIntroLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [DisableBigPictureIntroTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <CheckBox x:Name="HideSteamOnDesktopExitCheck"
+                                                  Content="{Binding [HideSteamOnDesktopExitLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [HideSteamOnDesktopExitTooltip], Source={x:Static loc:Localizer.Instance}}" />
                                         <CheckBox x:Name="AutostartCheck"
                                                   Content="{Binding [AutostartLabel], Source={x:Static loc:Localizer.Instance}}"
                                                   ToolTip.Tip="{Binding [AutostartTooltip], Source={x:Static loc:Localizer.Instance}}" />
@@ -276,7 +283,7 @@
 
                 <!-- Display profiles -->
                 <TabItem x:Name="ProfilesTab">
-                    <Grid Margin="20,10,20,16" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                    <Grid Margin="20,10,20,16" RowDefinitions="Auto,*" RowSpacing="14">
 
                         <StackPanel Spacing="3">
                             <TextBlock Text="{Binding [ProfilesTitle], Source={x:Static loc:Localizer.Instance}}"
@@ -286,81 +293,151 @@
                                        Classes="hint" />
                         </StackPanel>
 
-                        <Border Grid.Row="1" Classes="card" Padding="10">
-                            <Grid RowDefinitions="*,Auto">
-                                <ListBox x:Name="ProfilesList" Background="Transparent" BorderThickness="0"
-                                         SelectionChanged="ProfilesList_SelectionChanged">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="models:ProfileListItem">
-                                            <Border Background="Transparent" HorizontalAlignment="Stretch">
-                                                <ToolTip.Tip>
-                                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" MaxWidth="540" />
-                                                </ToolTip.Tip>
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                                    <StackPanel Spacing="2">
-                                                        <TextBlock Text="{Binding Name}" FontWeight="Medium" />
-                                                        <TextBlock Text="{Binding Summary}" Classes="muted"
-                                                                   FontSize="12" TextTrimming="CharacterEllipsis"
-                                                                   MaxLines="1" />
-                                                    </StackPanel>
-                                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                                                Spacing="6" VerticalAlignment="Center">
-                                                        <Border Classes="badge" IsVisible="{Binding IsConsole}">
-                                                            <TextBlock Text="{Binding [ConsoleBadge], Source={x:Static loc:Localizer.Instance}}" />
-                                                        </Border>
-                                                        <Border Classes="badge" IsVisible="{Binding IsUsed}">
-                                                            <TextBlock Text="{Binding [UsedBadge], Source={x:Static loc:Localizer.Instance}}" />
-                                                        </Border>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                        <Grid Grid.Row="1" ColumnDefinitions="320,*" ColumnSpacing="14">
 
-                                <TextBlock x:Name="ProfilesEmptyText" Grid.Row="1"
-                                           Text="{Binding [EmptyProfiles], Source={x:Static loc:Localizer.Instance}}"
-                                           Classes="muted" Margin="10,8" IsVisible="False" />
-                            </Grid>
-                        </Border>
+                            <!-- Profile list -->
+                            <Border Classes="card" Padding="10">
+                                <Grid RowDefinitions="*,Auto" RowSpacing="8">
+                                    <ListBox x:Name="ProfilesList" Background="Transparent" BorderThickness="0"
+                                             SelectionChanged="ProfilesList_SelectionChanged">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="models:ProfileListItem">
+                                                <Border Background="Transparent" HorizontalAlignment="Stretch">
+                                                    <ToolTip.Tip>
+                                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" MaxWidth="540" />
+                                                    </ToolTip.Tip>
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="Medium" />
+                                                            <TextBlock Text="{Binding Summary}" Classes="muted"
+                                                                       FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                       MaxLines="1" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                                    Spacing="6" VerticalAlignment="Center">
+                                                            <Border Classes="badge" IsVisible="{Binding IsConsole}">
+                                                                <TextBlock Text="{Binding [ConsoleBadge], Source={x:Static loc:Localizer.Instance}}" />
+                                                            </Border>
+                                                            <Border Classes="badge" IsVisible="{Binding IsUsed}">
+                                                                <TextBlock Text="{Binding [UsedBadge], Source={x:Static loc:Localizer.Instance}}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
 
-                        <Border Grid.Row="2" Classes="card">
-                            <StackPanel Spacing="10">
-                                <TextBox x:Name="ProfileNameBox"
-                                         PlaceholderText="{Binding [ProfileNamePlaceholder], Source={x:Static loc:Localizer.Instance}}" />
-                                <WrapPanel Orientation="Horizontal">
-                                    <Button Classes="primary" Margin="0,0,8,8"
-                                            Content="{Binding [CreateFromCurrent], Source={x:Static loc:Localizer.Instance}}"
-                                            Click="CreateProfile_Click"
-                                            ToolTip.Tip="{Binding [CreateFromCurrentTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                    <Button x:Name="ApplyProfileButton" Margin="0,0,8,8"
-                                            IsVisible="False"
-                                            Content="{Binding [ApplyProfile], Source={x:Static loc:Localizer.Instance}}"
-                                            Click="ApplyProfile_Click"
-                                            ToolTip.Tip="{Binding [ApplyProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                    <Button x:Name="SetConsoleProfileButton" Margin="0,0,8,8"
-                                            IsVisible="False"
-                                            Content="{Binding [SetConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
-                                            Click="SetConsoleProfile_Click"
-                                            ToolTip.Tip="{Binding [SetConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                    <Button x:Name="ClearConsoleProfileButton" Margin="0,0,8,8"
-                                            IsVisible="False"
-                                            Content="{Binding [ClearConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
-                                            Click="ClearConsoleProfile_Click"
-                                            ToolTip.Tip="{Binding [ClearConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                    <Button x:Name="RenameProfileButton" Margin="0,0,8,8"
-                                            IsVisible="False"
-                                            Content="{Binding [RenameProfile], Source={x:Static loc:Localizer.Instance}}"
-                                            Click="RenameProfile_Click"
-                                            ToolTip.Tip="{Binding [RenameProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                    <Button x:Name="DeleteProfileButton" Classes="danger" Margin="0,0,8,8"
-                                            IsVisible="False"
-                                            Content="{Binding [DeleteProfile], Source={x:Static loc:Localizer.Instance}}"
-                                            Click="DeleteProfile_Click"
-                                            ToolTip.Tip="{Binding [DeleteProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
+                                    <StackPanel Grid.Row="1" Spacing="8">
+                                        <TextBlock x:Name="ProfilesEmptyText"
+                                                   Text="{Binding [EmptyProfiles], Source={x:Static loc:Localizer.Instance}}"
+                                                   Classes="muted" Margin="10,0,10,4" IsVisible="False" />
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button x:Name="NewProfileButton" Margin="0,0,8,8"
+                                                    Content="{Binding [NewProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                    Click="NewProfile_Click"
+                                                    ToolTip.Tip="{Binding [NewProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <Button x:Name="DuplicateProfileButton" Margin="0,0,8,8"
+                                                    IsVisible="False"
+                                                    Content="{Binding [DuplicateProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                    Click="DuplicateProfile_Click"
+                                                    ToolTip.Tip="{Binding [DuplicateProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <Button x:Name="DeleteProfileButton" Classes="danger" Margin="0,0,8,8"
+                                                    IsVisible="False"
+                                                    Content="{Binding [DeleteProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                    Click="DeleteProfile_Click"
+                                                    ToolTip.Tip="{Binding [DeleteProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Profile editor -->
+                            <Border Grid.Column="1" Classes="card">
+                                <ScrollViewer x:Name="ProfileEditorScroll"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Spacing="12">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding [ProfileNameLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="fieldLabel" />
+                                            <TextBox x:Name="ProfileNameBox"
+                                                     PlaceholderText="{Binding [ProfileNamePlaceholder], Source={x:Static loc:Localizer.Instance}}" />
+                                        </StackPanel>
+
+                                        <views:DisplayLayoutEditor x:Name="LayoutEditor" />
+
+                                        <Border Height="1" Background="{DynamicResource SeparatorBrush}" />
+
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="{Binding [SectionAudio], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="sectionTitle" />
+
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="{Binding [AudioOutputLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                           Classes="fieldLabel"
+                                                           ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                                <ComboBox x:Name="AudioOutputCombo" HorizontalAlignment="Stretch"
+                                                          MaxDropDownHeight="320"
+                                                          ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                                          SelectionChanged="AudioOutputCombo_SelectionChanged">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="models:AudioDeviceOption">
+                                                            <TextBlock Text="{Binding DisplayName}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding DisplayName}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </StackPanel>
+
+                                            <StackPanel x:Name="AudioBlacklistPanel" Spacing="6">
+                                                <TextBlock Text="{Binding [AudioBlacklistLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                           Classes="fieldLabel"
+                                                           ToolTip.Tip="{Binding [AudioBlacklistTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                                <Border Classes="inset" Padding="8" Height="150">
+                                                    <ScrollViewer x:Name="AudioBlacklistScroll"
+                                                                  VerticalScrollBarVisibility="Auto"
+                                                                  HorizontalScrollBarVisibility="Disabled">
+                                                        <ItemsControl x:Name="AudioBlacklistList">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="models:AudioDeviceChoice">
+                                                                    <CheckBox IsChecked="{Binding IsBlacklisted}"
+                                                                              Content="{Binding DisplayName}" />
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+                                                </Border>
+                                                <TextBlock Text="{Binding [AudioBlacklistHint], Source={x:Static loc:Localizer.Instance}}"
+                                                           Classes="hint" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button x:Name="SaveProfileButton" Classes="primary" Margin="0,0,8,8"
+                                                    Content="{Binding [SaveProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                    Click="SaveProfile_Click"
+                                                    ToolTip.Tip="{Binding [SaveProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <Button x:Name="ApplyProfileButton" Margin="0,0,8,8"
+                                                    Content="{Binding [ApplyProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                    Click="ApplyProfile_Click"
+                                                    ToolTip.Tip="{Binding [ApplyProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <Button x:Name="SetConsoleProfileButton" Margin="0,0,8,8"
+                                                    IsVisible="False"
+                                                    Content="{Binding [SetConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                    Click="SetConsoleProfile_Click"
+                                                    ToolTip.Tip="{Binding [SetConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                            <Button x:Name="ClearConsoleProfileButton" Margin="0,0,8,8"
+                                                    IsVisible="False"
+                                                    Content="{Binding [ClearConsoleProfile], Source={x:Static loc:Localizer.Instance}}"
+                                                    Click="ClearConsoleProfile_Click"
+                                                    ToolTip.Tip="{Binding [ClearConsoleProfileTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </TabItem>
 
@@ -482,6 +559,9 @@
                                                     <Border Padding="10,8" Margin="0,1"
                                                             Background="Transparent"
                                                             HorizontalAlignment="Stretch">
+                                                        <ToolTip.Tip>
+                                                            <TextBlock Text="{Binding ProfileSummary}" TextWrapping="Wrap" MaxWidth="540" />
+                                                        </ToolTip.Tip>
                                                         <Grid ColumnDefinitions="*,160,44" ColumnSpacing="8">
                                                             <TextBlock Text="{Binding Game}" VerticalAlignment="Center"
                                                                        TextTrimming="CharacterEllipsis" />

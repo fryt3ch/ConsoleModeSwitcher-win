@@ -36,6 +36,11 @@ public sealed class AppHost : IEngineStatusProvider
         ThemeService.Apply(_settings.Theme);
         AppLogger.Info($"UI language: {Localizer.Instance.Language}, theme: {_settings.Theme}.");
 
+        var disableBigPictureIntro = _settings.DisableBigPictureIntro;
+        _ = Task.Run(() => SteamIntroService.ApplyStartupState(disableBigPictureIntro));
+
+        DisplayProfileStore.MigrateLegacyProfiles();
+
         var settingsChanged = DisplayProfileStore.EnsureDesktopProfile(_settings);
         if (DisplayProfileStore.NormalizeSettingsReferences(_settings))
         {
@@ -163,6 +168,7 @@ public sealed class AppHost : IEngineStatusProvider
             SetThemeAsync,
             ToggleMonitoringAsync,
             SaveGameRulesAsync,
+            SetSteamIntroAsync,
             this);
 
         window.Closed += (_, _) => _settingsWindow = null;
@@ -223,6 +229,19 @@ public sealed class AppHost : IEngineStatusProvider
         }
 
         AppLogger.Info("Settings applied.");
+    }
+
+    public Task<string?> SetSteamIntroAsync(bool enabled)
+    {
+        return Task.Run(() =>
+        {
+            if (SteamIntroService.TrySetEnabled(enabled, out var errorKey))
+            {
+                return (string?)null;
+            }
+
+            return errorKey ?? (enabled ? "SteamIntroEnableFailed" : "SteamIntroRestoreFailed");
+        });
     }
 
     public async Task SaveGameRulesAsync(Dictionary<string, string> rules)

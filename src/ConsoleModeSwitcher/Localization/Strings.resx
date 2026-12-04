@@ -134,7 +134,7 @@
 
   <data name="TabProfiles" xml:space="preserve"><value>Profiles</value></data>
   <data name="ProfilesTitle" xml:space="preserve"><value>Display profiles</value></data>
-  <data name="ProfilesDescription" xml:space="preserve"><value>Create a profile from the current layout, then assign it to Console or Desktop mode.</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Arrange displays by dragging, set a primary display and per-display modes. Displays not enabled in the profile are turned off.</value></data>
   <data name="ProfilesDescriptionTooltip" xml:space="preserve"><value>Profiles are stored in %APPDATA%\ConsoleModeSwitcher\profiles. Hover over a profile to see its parameters.</value></data>
   <data name="ProfileNamePlaceholder" xml:space="preserve"><value>Profile name</value></data>
   <data name="CreateFromCurrent" xml:space="preserve"><value>Create new</value></data>
@@ -206,4 +206,62 @@
   <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="Restore" xml:space="preserve"><value>Restore</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Close</value></data>
+
+  <data name="ProfileNameLabel" xml:space="preserve"><value>Profile name</value></data>
+  <data name="MonitorLabel" xml:space="preserve"><value>Display</value></data>
+  <data name="MonitorTooltip" xml:space="preserve"><value>The display used in Console Mode. Other displays are turned off.</value></data>
+  <data name="MonitorPlaceholder" xml:space="preserve"><value>Select a display</value></data>
+  <data name="ResolutionLabel" xml:space="preserve"><value>Resolution</value></data>
+  <data name="ResolutionTooltip" xml:space="preserve"><value>Resolution for this profile.</value></data>
+  <data name="RefreshLabel" xml:space="preserve"><value>Refresh rate</value></data>
+  <data name="RefreshTooltip" xml:space="preserve"><value>Refresh rate for this profile.</value></data>
+  <data name="HdrProfileLabel" xml:space="preserve"><value>HDR</value></data>
+  <data name="HdrProfileTooltip" xml:space="preserve"><value>Turn HDR on for this profile when the display supports it.</value></data>
+  <data name="NewProfile" xml:space="preserve"><value>New</value></data>
+  <data name="NewProfileTooltip" xml:space="preserve"><value>Start a new display profile.</value></data>
+  <data name="DuplicateProfile" xml:space="preserve"><value>Duplicate</value></data>
+  <data name="DuplicateProfileTooltip" xml:space="preserve"><value>Create a new profile based on the selected one.</value></data>
+  <data name="SaveProfile" xml:space="preserve"><value>Save</value></data>
+  <data name="SaveProfileTooltip" xml:space="preserve"><value>Save the profile.</value></data>
+  <data name="SelectMonitor" xml:space="preserve"><value>Select a display.</value></data>
+  <data name="SelectMode" xml:space="preserve"><value>Select a resolution and refresh rate.</value></data>
+  <data name="ProfileSaved" xml:space="preserve"><value>Profile saved</value></data>
+  <data name="ProfileCopyName" xml:space="preserve"><value>{0} (copy)</value></data>
+  <data name="ProfileCopyNameNumbered" xml:space="preserve"><value>{0} (copy {1})</value></data>
+  <data name="MonitorNotConnected" xml:space="preserve"><value>The selected display is not connected.</value></data>
+
+  <data name="SectionAudio" xml:space="preserve"><value>Audio</value></data>
+  <data name="AudioOutputLabel" xml:space="preserve"><value>Audio output</value></data>
+  <data name="AudioOutputTooltip" xml:space="preserve"><value>Switch the audio output when this profile is applied. Choose "Do not change" to leave it untouched.</value></data>
+  <data name="AudioDoNotChange" xml:space="preserve"><value>Do not change</value></data>
+  <data name="AudioBlacklistLabel" xml:space="preserve"><value>Do not switch while active</value></data>
+  <data name="AudioBlacklistTooltip" xml:space="preserve"><value>If the current default output is one of these devices, switching is skipped. It happens later, once the device disconnects.</value></data>
+  <data name="AudioBlacklistHint" xml:space="preserve"><value>Switching is deferred while one of these devices is the default output and resumes when it disconnects.</value></data>
+  <data name="AudioDeviceFallback" xml:space="preserve"><value>Audio device</value></data>
+  <data name="AudioStateDisabled" xml:space="preserve"><value>disabled</value></data>
+  <data name="AudioStateUnplugged" xml:space="preserve"><value>unplugged</value></data>
+  <data name="AudioStateNotPresent" xml:space="preserve"><value>not connected</value></data>
+  <data name="ProfileTooltipAudio" xml:space="preserve"><value>Audio: {0}</value></data>
+  <data name="ProfileTooltipAudioOff" xml:space="preserve"><value>Audio: do not change</value></data>
+  <data name="ProfileTooltipAudioSkip" xml:space="preserve"><value>Don't switch if active: {0}</value></data>
+
+  <data name="LayoutHint" xml:space="preserve"><value>Drag displays to arrange them. They snap to the edges of other displays; overlapping is not allowed. The primary display stays at the origin — move the others around it, or make another display primary.</value></data>
+  <data name="MakePrimary" xml:space="preserve"><value>Make primary</value></data>
+  <data name="PrimaryLabel" xml:space="preserve"><value>Primary</value></data>
+  <data name="PrimaryRequired" xml:space="preserve"><value>Select exactly one primary display.</value></data>
+  <data name="NoEnabledDisplays" xml:space="preserve"><value>Enable at least one display.</value></data>
+  <data name="LayoutOverlap" xml:space="preserve"><value>Displays overlap. Arrange them so they do not overlap.</value></data>
+  <data name="DisplayNotConnected" xml:space="preserve"><value>The display is not connected.</value></data>
+  <data name="LayoutDisconnected" xml:space="preserve"><value>Displays must form one connected arrangement. Move them so their edges touch.</value></data>
+
+  <data name="DisableBigPictureIntroLabel" xml:space="preserve"><value>Disable Steam Big Picture intro</value></data>
+  <data name="DisableBigPictureIntroTooltip" xml:space="preserve"><value>Replaces the Big Picture startup video with a blank one. Turning it off restores the original video. Restart Steam to apply.</value></data>
+  <data name="SteamIntroEnabled" xml:space="preserve"><value>Big Picture intro disabled</value></data>
+  <data name="SteamIntroDisabled" xml:space="preserve"><value>Big Picture intro restored</value></data>
+  <data name="SteamNotFound" xml:space="preserve"><value>Steam installation was not found.</value></data>
+  <data name="SteamIntroEnableFailed" xml:space="preserve"><value>Failed to disable the Big Picture intro.</value></data>
+  <data name="SteamIntroRestoreFailed" xml:space="preserve"><value>Failed to restore the original Big Picture intro.</value></data>
+  <data name="SteamIntroRestartRequired" xml:space="preserve"><value>Restart Steam to apply the change.</value></data>
+  <data name="HideSteamOnDesktopExitLabel" xml:space="preserve"><value>Move Steam to tray when leaving Console Mode</value></data>
+  <data name="HideSteamOnDesktopExitTooltip" xml:space="preserve"><value>Hides the Steam window after switching back to Desktop Mode. Steam keeps running in the notification area.</value></data>
 </root>

@@ -83,6 +83,10 @@ Hover over labels for short explanations — details live in tooltips to keep th
 - Auto switch on controller connect, Require Steam
 - **Apply desktop mode on start** — apply the saved Desktop profile at startup unless
   Console Mode starts automatically
+- **Disable Steam Big Picture intro** — replaces the Big Picture startup video with a
+  blank one; turning it off restores the original video. Restart Steam to apply.
+- **Move Steam to tray when leaving Console Mode** — hides the Steam window after
+  switching back to Desktop Mode. Steam keeps running in the notification area.
 - **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, launched with `--hidden`)
 
 The console display profile is assigned on the **Profiles** tab (see below). The desktop
@@ -132,32 +136,45 @@ Mode. Create the referenced display profile first (e.g. a `1440p` profile with t
 to 2560×1440).
 
 ### Profiles
-<img width="1251" height="935" alt="Screenshot 2026-12-01 200426" src="https://github.com/user-attachments/assets/5ecd028f-58fc-48d4-aa3a-448932b42c2e" />
 
 
-Display profiles are stored in `%APPDATA%\ConsoleModeSwitcher\profiles` as JSON files and
-capture the full Windows display configuration (topology, positions, resolution, refresh
-rate, rotation, scaling, primary display, active outputs, monitor identity and HDR state
-when supported).
+A profile describes a set of displays with their resolution, refresh rate, HDR state and
+position in the virtual desktop. Displays are arranged on a canvas by dragging, like in
+Windows display settings. One enabled display must be the **primary** (placed at 0,0);
+displays that are not enabled in the profile are turned off when it is applied.
 
-- **Create from current** — capture the current layout under the entered name.
-- **Set as Console mode** — use the selected profile when entering Console Mode.
+- **Display layout** — enable the displays you want, drag them to arrange them (they snap
+  to edges and cannot overlap), and choose the primary display.
+- **Resolution / Refresh rate** — configured per selected display.
+- **HDR** — per display, only available when that display supports HDR.
+- **Audio** — audio output to switch to when the profile is applied, or **Do not change**.
+  The **blacklist** lists devices that block the switch: if the current default output is
+  one of them, the switch is skipped and happens later, as soon as that device disconnects
+  (checked while Console Mode is active).
+- **Save** — create a new profile or update the selected one.
+- **New** — start from the current Windows layout.
+- **Duplicate** — copy the selected profile into the editor under a new name; press
+  **Save** to create it.
+- **Set as Console mode** — use the profile when entering Console Mode. The profile is
+  saved first if needed.
 - **Remove from Console mode** — unassign the profile. Console Mode is then blocked until
   another profile is assigned.
-- **Rename** / **Delete** — manage profiles. Profiles used by Console or a game rule
-  cannot be deleted until they are reassigned.
-- **Apply** — apply the selected profile immediately.
-- Hover over a profile to see its parameters (monitors, resolution, refresh rate,
-  position, primary display, pixel format, pixel clock, EDID and HDR state).
+- **Delete** — remove a profile. Profiles used by Console or a game rule cannot be
+  deleted until they are reassigned.
+- **Apply** — apply the profile immediately.
 - Profiles are marked with **Console** and **In use** badges so you can see their roles
   at a glance.
 
 The app keeps the desktop profile up to date automatically: right before entering
-Console Mode it captures the current display configuration and saves it to
+Console Mode it captures the current full display configuration and saves it to
 `profiles/Desktop.json` (only when the file is missing or the layout has changed). This
 system Desktop profile is hidden from the profile list, created on first launch and
 locked while the app is running, so it cannot be deleted or edited externally; it also
 cannot be renamed. Console Mode is blocked until a Console profile is assigned.
+
+Profiles created by older versions are upgraded automatically on startup. Old full-layout
+profiles are converted to the multi-display format preserving all their monitors,
+positions and modes; the original files are backed up to `profiles/legacy-backup`.
 
 ### Log
 <img width="1090" height="890" alt="Screenshot 2026-12-01 200436" src="https://github.com/user-attachments/assets/fba8caa1-f459-4668-acd7-ca1399b86a98" />
@@ -178,16 +195,64 @@ Green status messages disappear after 3 seconds; errors stay until the next acti
 
 ## Creating display profiles
 
-1. Configure Windows display settings for the desired console layout.
-2. Open **Settings → Profiles**, enter a name and press **Create from current**.
-3. Select the profile and press **Set as Console mode**.
+1. Open **Settings → Profiles** and press **New** (starts from the current Windows
+   layout) or select a profile and press **Duplicate**.
+2. Enable the displays that should be used and disable the rest.
+3. Drag displays on the canvas to arrange them; select one and press **Make primary**.
+4. For the selected display choose the resolution, refresh rate and optionally HDR.
+5. Optionally expand **Audio**, choose the output device and blacklist devices that
+   should postpone the switch while they are active.
+6. Enter a name and press **Save**.
+7. Select the profile and press **Set as Console mode**.
 
 The desktop layout is captured automatically before each switch to Console Mode, so it
 does not need to be created or assigned manually.
 
 HDR is applied after the display layout, best-effort, when the monitor and OS support it
 (Windows 11 uses the modern CCD HDR API, Windows 10 falls back to advanced color).
-Profiles created before the HDR update need to be recreated to include HDR state.
+
+Each profile file stores the display layout, per-display modes and audio settings, for
+example:
+
+```json
+{
+  "version": 3,
+  "name": "TV [2160p / 120]",
+  "monitors": [
+    {
+      "monitor": {
+        "devicePath": "\\\\?\\DISPLAY#TCL9653#...",
+        "friendlyName": "Beyond TV",
+        "edidManufactureId": 42300,
+        "edidProductCodeId": 38451,
+        "outputTechnology": 5
+      },
+      "width": 3840,
+      "height": 2160,
+      "refreshHz": 120,
+      "x": 0,
+      "y": 0,
+      "primary": true,
+      "enabled": true,
+      "hdrEnabled": false
+    }
+  ],
+  "audioDevice": {
+    "id": "{0.0.0.00000000}.{700ccf97-6a1c-4de8-b392-a9e4275ff405}",
+    "name": "Beyond TV (NVIDIA High Definition Audio)"
+  },
+  "audioBlacklist": [
+    {
+      "id": "{0.0.0.00000000}.{f0e8d93e-8a4f-46bc-aef7-a52e203496da}",
+      "name": "Headphones (soundcore Space Q45)"
+    }
+  ]
+}
+```
+
+Audio is set for the **Console**, **Multimedia** and **Communications** roles. When leaving
+Console Mode the previous default output is restored, but only if the profile actually
+changed it (so a "Do not change" profile never overrides a manual selection).
 
 DPI scaling and SDR white level are not part of the profile: Windows has no reliable
 public API to restore per-monitor scaling programmatically.
@@ -240,19 +305,6 @@ Result: about **46 MB** unpacked / **~20 MB** zipped. Trimming is enabled for Re
 the project; use `-p:PublishTrimmed=false` if you need to disable it.
 
 Zip the `publish` folder and distribute it.
-
-## Extra: disable the Steam Big Picture intro video
-
-```powershell
-$steamPath = "C:\Program Files (x86)\Steam"
-$blankIntroUrl = "https://github.com/fryt3ch/ConsoleModeSwitcher-win/releases/download/Extra/bigpicture_startup_blank.webm"
-$moviesPath = "$steamPath\config\uioverrides\movies"
-
-New-Item -ItemType Directory -Path $moviesPath -Force -ErrorAction SilentlyContinue
-Invoke-WebRequest -Uri $blankIntroUrl -OutFile "$moviesPath\bigpicture_startup.webm"
-```
-
-Restart Steam afterwards.
 
 ## License
 

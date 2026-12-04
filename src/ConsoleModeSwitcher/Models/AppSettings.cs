@@ -15,6 +15,8 @@ public sealed class AppSettings
     public bool AutoSwitch { get; set; }
     public bool RequireSteam { get; set; }
     public bool ApplyDesktopOnStart { get; set; }
+    public bool DisableBigPictureIntro { get; set; }
+    public bool HideSteamOnDesktopExit { get; set; }
 
     public bool TVControl { get; set; }
     public string HAServer { get; set; } = "http://homeassistant.local:8123";

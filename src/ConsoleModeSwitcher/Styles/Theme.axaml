@@ -17,6 +17,27 @@
         <Setter Property="Padding" Value="12" />
     </Style>
 
+    <!-- Display layout editor -->
+    <Style Selector="Border.layoutMonitor">
+        <Setter Property="Background" Value="{DynamicResource SubtleBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+
+    <Style Selector="Border.layoutMonitor:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundAccentBrush}" />
+    </Style>
+
+    <Style Selector="Border.layoutMonitor.selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource SystemControlBackgroundAccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <Style Selector="Border.layoutMonitor.primary">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}" />
+    </Style>
+
     <!-- Typography -->
     <Style Selector="TextBlock.sectionTitle">
         <Setter Property="FontSize" Value="14" />
