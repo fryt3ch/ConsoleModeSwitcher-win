@@ -85,6 +85,8 @@ Hover over labels for short explanations — details live in tooltips to keep th
   Console Mode starts automatically
 - **Disable Steam Big Picture intro** — replaces the Big Picture startup video with a
   blank one; turning it off restores the original video. Restart Steam to apply.
+- **Move Steam to tray when leaving Console Mode** — hides the Steam window after
+  switching back to Desktop Mode. Steam keeps running in the notification area.
 - **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, launched with `--hidden`)
 
 The console display profile is assigned on the **Profiles** tab (see below). The desktop

@@ -112,6 +112,7 @@ public sealed partial class SettingsWindow : Window
         RequireSteamCheck.Click += (_, _) => QueueAutoSave();
         ApplyDesktopOnStartCheck.Click += (_, _) => QueueAutoSave();
         AutostartCheck.Click += (_, _) => QueueAutoSave();
+        HideSteamOnDesktopExitCheck.Click += (_, _) => QueueAutoSave();
         DisableBigPictureIntroCheck.Click += DisableBigPictureIntroCheck_Click;
         TVAutoHomeCheck.Click += (_, _) => QueueAutoSave();
         TVAutoOffCheck.Click += (_, _) => QueueAutoSave();
@@ -286,6 +287,7 @@ public sealed partial class SettingsWindow : Window
         ApplyDesktopOnStartCheck.IsChecked = _working.ApplyDesktopOnStart;
         AutostartCheck.IsChecked = AutostartService.IsEnabled();
         DisableBigPictureIntroCheck.IsChecked = _working.DisableBigPictureIntro;
+        HideSteamOnDesktopExitCheck.IsChecked = _working.HideSteamOnDesktopExit;
 
         TVControlCheck.IsChecked = _working.TVControl;
         HAServerBox.Text = _working.HAServer;
@@ -2069,6 +2071,7 @@ public sealed partial class SettingsWindow : Window
         settings.RequireSteam = RequireSteamCheck.IsChecked == true;
         settings.ApplyDesktopOnStart = ApplyDesktopOnStartCheck.IsChecked == true;
         settings.DisableBigPictureIntro = DisableBigPictureIntroCheck.IsChecked == true;
+        settings.HideSteamOnDesktopExit = HideSteamOnDesktopExitCheck.IsChecked == true;
 
         settings.TVControl = TVControlCheck.IsChecked == true;
         settings.HAServer = HAServerBox.Text?.Trim() ?? string.Empty;

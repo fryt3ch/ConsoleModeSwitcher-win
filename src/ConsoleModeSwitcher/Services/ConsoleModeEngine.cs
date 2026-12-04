@@ -41,6 +41,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
     private int _winLastShown = -1;
     private DisplayProfileFile? _desktopProfileSnapshot;
     private bool _consoleProfileMissingWarned;
+    private CancellationTokenSource? _steamHideCts;
 
     private EngineState _state;
     private bool _disposed;
@@ -79,6 +80,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         }
 
         AppLogger.Info("Engine stopping.");
+        CancelSteamHide();
         _cts.Cancel();
 
         try
@@ -137,6 +139,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         _winLastShown = -1;
         _desktopProfileSnapshot = null;
         _consoleProfileMissingWarned = false;
+        CancelSteamHide();
         AudioSwitchService.ClearPending();
         BuildRuleIndex(rules);
 
@@ -574,6 +577,7 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
     private async Task<bool> EnterConsoleCoreAsync(string reason, CancellationToken cancellationToken)
     {
         AppLogger.Info($"Entering Console Mode ({reason}).");
+        CancelSteamHide();
         _bigPictureSeen = false;
         _activeGameProfile = null;
         _activeGameProfileName = null;
@@ -689,6 +693,19 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
             SteamLauncher.CloseBigPicture();
         }
 
+        if (_settings.HideSteamOnDesktopExit)
+        {
+            CancelSteamHide();
+            _steamHideCts = new CancellationTokenSource();
+            _ = SteamWindowService.HideMainWindowWhenReadyAsync(
+                TimeSpan.FromSeconds(6),
+                _steamHideCts.Token);
+        }
+        else
+        {
+            CancelSteamHide();
+        }
+
         if (_settings.TVControl)
         {
             var ha = new HomeAssistantClient(_settings);
@@ -736,6 +753,13 @@ public sealed class ConsoleModeEngine : IAsyncDisposable
         _mode = EngineMode.Desktop;
         PublishState();
         AppLogger.Info("Desktop Mode enabled.");
+    }
+
+    private void CancelSteamHide()
+    {
+        _steamHideCts?.Cancel();
+        _steamHideCts?.Dispose();
+        _steamHideCts = null;
     }
 
     private static async Task DelayAsync(int milliseconds, CancellationToken cancellationToken)

@@ -267,6 +267,9 @@
                                         <CheckBox x:Name="DisableBigPictureIntroCheck"
                                                   Content="{Binding [DisableBigPictureIntroLabel], Source={x:Static loc:Localizer.Instance}}"
                                                   ToolTip.Tip="{Binding [DisableBigPictureIntroTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                        <CheckBox x:Name="HideSteamOnDesktopExitCheck"
+                                                  Content="{Binding [HideSteamOnDesktopExitLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                  ToolTip.Tip="{Binding [HideSteamOnDesktopExitTooltip], Source={x:Static loc:Localizer.Instance}}" />
                                         <CheckBox x:Name="AutostartCheck"
                                                   Content="{Binding [AutostartLabel], Source={x:Static loc:Localizer.Instance}}"
                                                   ToolTip.Tip="{Binding [AutostartTooltip], Source={x:Static loc:Localizer.Instance}}" />

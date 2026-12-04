@@ -262,4 +262,6 @@
   <data name="SteamIntroEnableFailed" xml:space="preserve"><value>Не удалось отключить интро Big Picture.</value></data>
   <data name="SteamIntroRestoreFailed" xml:space="preserve"><value>Не удалось восстановить оригинальное интро Big Picture.</value></data>
   <data name="SteamIntroRestartRequired" xml:space="preserve"><value>Перезапустите Steam, чтобы применить изменения.</value></data>
+  <data name="HideSteamOnDesktopExitLabel" xml:space="preserve"><value>Скрывать Steam в трей при выходе из режима консоли</value></data>
+  <data name="HideSteamOnDesktopExitTooltip" xml:space="preserve"><value>Скрывает окно Steam после возврата в режим рабочего стола. Steam продолжает работать в трее.</value></data>
 </root>

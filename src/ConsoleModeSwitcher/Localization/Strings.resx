@@ -262,4 +262,6 @@
   <data name="SteamIntroEnableFailed" xml:space="preserve"><value>Failed to disable the Big Picture intro.</value></data>
   <data name="SteamIntroRestoreFailed" xml:space="preserve"><value>Failed to restore the original Big Picture intro.</value></data>
   <data name="SteamIntroRestartRequired" xml:space="preserve"><value>Restart Steam to apply the change.</value></data>
+  <data name="HideSteamOnDesktopExitLabel" xml:space="preserve"><value>Move Steam to tray when leaving Console Mode</value></data>
+  <data name="HideSteamOnDesktopExitTooltip" xml:space="preserve"><value>Hides the Steam window after switching back to Desktop Mode. Steam keeps running in the notification area.</value></data>
 </root>
