@@ -253,4 +253,13 @@
   <data name="LayoutOverlap" xml:space="preserve"><value>Дисплеи перекрываются. Расставьте их без наложения.</value></data>
   <data name="DisplayNotConnected" xml:space="preserve"><value>Дисплей не подключён.</value></data>
   <data name="LayoutDisconnected" xml:space="preserve"><value>Дисплеи должны образовывать единую раскладку. Сдвиньте их так, чтобы края соприкасались.</value></data>
+
+  <data name="DisableBigPictureIntroLabel" xml:space="preserve"><value>Отключить интро Steam Big Picture</value></data>
+  <data name="DisableBigPictureIntroTooltip" xml:space="preserve"><value>Заменяет стартовое видео Big Picture пустым. При выключении возвращает оригинальное видео. Для применения перезапустите Steam.</value></data>
+  <data name="SteamIntroEnabled" xml:space="preserve"><value>Интро Big Picture отключено</value></data>
+  <data name="SteamIntroDisabled" xml:space="preserve"><value>Интро Big Picture восстановлено</value></data>
+  <data name="SteamNotFound" xml:space="preserve"><value>Установка Steam не найдена.</value></data>
+  <data name="SteamIntroEnableFailed" xml:space="preserve"><value>Не удалось отключить интро Big Picture.</value></data>
+  <data name="SteamIntroRestoreFailed" xml:space="preserve"><value>Не удалось восстановить оригинальное интро Big Picture.</value></data>
+  <data name="SteamIntroRestartRequired" xml:space="preserve"><value>Перезапустите Steam, чтобы применить изменения.</value></data>
 </root>

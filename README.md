@@ -83,6 +83,8 @@ Hover over labels for short explanations — details live in tooltips to keep th
 - Auto switch on controller connect, Require Steam
 - **Apply desktop mode on start** — apply the saved Desktop profile at startup unless
   Console Mode starts automatically
+- **Disable Steam Big Picture intro** — replaces the Big Picture startup video with a
+  blank one; turning it off restores the original video. Restart Steam to apply.
 - **Start with Windows** (autostart via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, launched with `--hidden`)
 
 The console display profile is assigned on the **Profiles** tab (see below). The desktop
@@ -301,19 +303,6 @@ Result: about **46 MB** unpacked / **~20 MB** zipped. Trimming is enabled for Re
 the project; use `-p:PublishTrimmed=false` if you need to disable it.
 
 Zip the `publish` folder and distribute it.
-
-## Extra: disable the Steam Big Picture intro video
-
-```powershell
-$steamPath = "C:\Program Files (x86)\Steam"
-$blankIntroUrl = "https://github.com/fryt3ch/ConsoleModeSwitcher-win/releases/download/Extra/bigpicture_startup_blank.webm"
-$moviesPath = "$steamPath\config\uioverrides\movies"
-
-New-Item -ItemType Directory -Path $moviesPath -Force -ErrorAction SilentlyContinue
-Invoke-WebRequest -Uri $blankIntroUrl -OutFile "$moviesPath\bigpicture_startup.webm"
-```
-
-Restart Steam afterwards.
 
 ## License
 

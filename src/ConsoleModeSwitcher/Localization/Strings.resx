@@ -253,4 +253,13 @@
   <data name="LayoutOverlap" xml:space="preserve"><value>Displays overlap. Arrange them so they do not overlap.</value></data>
   <data name="DisplayNotConnected" xml:space="preserve"><value>The display is not connected.</value></data>
   <data name="LayoutDisconnected" xml:space="preserve"><value>Displays must form one connected arrangement. Move them so their edges touch.</value></data>
+
+  <data name="DisableBigPictureIntroLabel" xml:space="preserve"><value>Disable Steam Big Picture intro</value></data>
+  <data name="DisableBigPictureIntroTooltip" xml:space="preserve"><value>Replaces the Big Picture startup video with a blank one. Turning it off restores the original video. Restart Steam to apply.</value></data>
+  <data name="SteamIntroEnabled" xml:space="preserve"><value>Big Picture intro disabled</value></data>
+  <data name="SteamIntroDisabled" xml:space="preserve"><value>Big Picture intro restored</value></data>
+  <data name="SteamNotFound" xml:space="preserve"><value>Steam installation was not found.</value></data>
+  <data name="SteamIntroEnableFailed" xml:space="preserve"><value>Failed to disable the Big Picture intro.</value></data>
+  <data name="SteamIntroRestoreFailed" xml:space="preserve"><value>Failed to restore the original Big Picture intro.</value></data>
+  <data name="SteamIntroRestartRequired" xml:space="preserve"><value>Restart Steam to apply the change.</value></data>
 </root>

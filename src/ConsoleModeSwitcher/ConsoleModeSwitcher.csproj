@@ -21,7 +21,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\bigpicture_startup_blank.webm" />
+    <EmbeddedResource Include="Assets\bigpicture_startup_blank.webm"
+                      LogicalName="ConsoleModeSwitcher.Assets.bigpicture_startup_blank.webm" />
   </ItemGroup>
 
   <ItemGroup>

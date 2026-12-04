@@ -20,6 +20,7 @@ public sealed partial class SettingsWindow : Window
     private readonly Func<string, Task> _onThemeChanged;
     private readonly Func<Task> _onToggleMonitoring;
     private readonly Func<Dictionary<string, string>, Task> _onGameRulesChanged;
+    private readonly Func<bool, Task<string?>> _onSteamIntroChanged;
     private readonly IEngineStatusProvider _engineStatus;
     private readonly Dictionary<string, string> _allRules;
     private readonly ConcurrentQueue<string> _logQueue = new();
@@ -43,6 +44,7 @@ public sealed partial class SettingsWindow : Window
     private bool _refreshingProfileList;
     private bool _suppressProfileSelection;
     private bool _togglingMonitoring;
+    private bool _togglingSteamIntro;
     private List<ProfileListItem> _profileItems = new();
 
     private string? _editingId;
@@ -66,6 +68,7 @@ public sealed partial class SettingsWindow : Window
         Func<string, Task> onThemeChanged,
         Func<Task> onToggleMonitoring,
         Func<Dictionary<string, string>, Task> onGameRulesChanged,
+        Func<bool, Task<string?>> onSteamIntroChanged,
         IEngineStatusProvider engineStatus)
     {
         _working = settings;
@@ -83,6 +86,7 @@ public sealed partial class SettingsWindow : Window
         _onThemeChanged = onThemeChanged;
         _onToggleMonitoring = onToggleMonitoring;
         _onGameRulesChanged = onGameRulesChanged;
+        _onSteamIntroChanged = onSteamIntroChanged;
         _engineStatus = engineStatus;
 
         InitializeComponent();
@@ -108,6 +112,7 @@ public sealed partial class SettingsWindow : Window
         RequireSteamCheck.Click += (_, _) => QueueAutoSave();
         ApplyDesktopOnStartCheck.Click += (_, _) => QueueAutoSave();
         AutostartCheck.Click += (_, _) => QueueAutoSave();
+        DisableBigPictureIntroCheck.Click += DisableBigPictureIntroCheck_Click;
         TVAutoHomeCheck.Click += (_, _) => QueueAutoSave();
         TVAutoOffCheck.Click += (_, _) => QueueAutoSave();
 
@@ -280,6 +285,7 @@ public sealed partial class SettingsWindow : Window
         RequireSteamCheck.IsChecked = _working.RequireSteam;
         ApplyDesktopOnStartCheck.IsChecked = _working.ApplyDesktopOnStart;
         AutostartCheck.IsChecked = AutostartService.IsEnabled();
+        DisableBigPictureIntroCheck.IsChecked = _working.DisableBigPictureIntro;
 
         TVControlCheck.IsChecked = _working.TVControl;
         HAServerBox.Text = _working.HAServer;
@@ -1461,6 +1467,57 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    private async void DisableBigPictureIntroCheck_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_togglingSteamIntro || _suppressAutoSave || _isClosed)
+        {
+            return;
+        }
+
+        var desired = DisableBigPictureIntroCheck.IsChecked == true;
+        _togglingSteamIntro = true;
+        DisableBigPictureIntroCheck.IsEnabled = false;
+
+        try
+        {
+            var errorKey = await _onSteamIntroChanged(desired);
+
+            if (!string.IsNullOrWhiteSpace(errorKey))
+            {
+                DisableBigPictureIntroCheck.IsChecked = !desired;
+                SetStatus(Localizer.Get(errorKey), isError: true);
+                QueueAutoSave();
+                return;
+            }
+
+            var status = Localizer.Get(desired ? "SteamIntroEnabled" : "SteamIntroDisabled");
+
+            if (SteamIntroService.IsSteamRunning())
+            {
+                status += " " + Localizer.Get("SteamIntroRestartRequired");
+                SetStatus(status, isError: false, duration: TimeSpan.FromSeconds(10));
+            }
+            else
+            {
+                SetStatus(status, isError: false);
+            }
+
+            QueueAutoSave();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to change the Steam Big Picture intro state", ex);
+            DisableBigPictureIntroCheck.IsChecked = !desired;
+            SetStatus(Localizer.Format("SaveError", ex.Message), isError: true);
+            QueueAutoSave();
+        }
+        finally
+        {
+            DisableBigPictureIntroCheck.IsEnabled = true;
+            _togglingSteamIntro = false;
+        }
+    }
+
     private async void LanguageCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_suppressLanguageChange || _isClosed)
@@ -2011,6 +2068,7 @@ public sealed partial class SettingsWindow : Window
         settings.AutoSwitch = AutoSwitchCheck.IsChecked == true;
         settings.RequireSteam = RequireSteamCheck.IsChecked == true;
         settings.ApplyDesktopOnStart = ApplyDesktopOnStartCheck.IsChecked == true;
+        settings.DisableBigPictureIntro = DisableBigPictureIntroCheck.IsChecked == true;
 
         settings.TVControl = TVControlCheck.IsChecked == true;
         settings.HAServer = HAServerBox.Text?.Trim() ?? string.Empty;
@@ -2079,7 +2137,7 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    private void SetStatus(string text, bool isError)
+    private void SetStatus(string text, bool isError, TimeSpan? duration = null)
     {
         _statusTimer?.Stop();
         _statusFadeTimer?.Stop();
@@ -2100,7 +2158,7 @@ public sealed partial class SettingsWindow : Window
         StatusPanel.IsVisible = true;
 
         _statusTimer ??= new DispatcherTimer();
-        _statusTimer.Interval = TimeSpan.FromSeconds(isError ? 5 : 3);
+        _statusTimer.Interval = duration ?? TimeSpan.FromSeconds(isError ? 5 : 3);
         _statusTimer.Tick -= OnStatusTimerTick;
         _statusTimer.Tick += OnStatusTimerTick;
         _statusTimer.Start();
