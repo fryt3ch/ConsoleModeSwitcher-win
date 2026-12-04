@@ -599,7 +599,7 @@ public sealed partial class SettingsWindow : Window
 
     private async Task RefreshAudioDevicesAsync()
     {
-        if (_refreshingAudio || _isClosed)
+        if (_refreshingAudio || _isClosed || AudioOutputCombo.IsDropDownOpen)
         {
             return;
         }
@@ -609,7 +609,12 @@ public sealed partial class SettingsWindow : Window
         try
         {
             var devices = await Task.Run(AudioSwitchService.GetDevices);
-            if (_isClosed)
+            if (_isClosed || AudioOutputCombo.IsDropDownOpen)
+            {
+                return;
+            }
+
+            if (SameAudioDevices(_audioDevices, devices))
             {
                 return;
             }
@@ -631,6 +636,29 @@ public sealed partial class SettingsWindow : Window
         {
             _refreshingAudio = false;
         }
+    }
+
+    private static bool SameAudioDevices(
+        IReadOnlyList<AudioDeviceInfo> left,
+        IReadOnlyList<AudioDeviceInfo> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].Name, right[i].Name, StringComparison.Ordinal) ||
+                left[i].State != right[i].State ||
+                left[i].IsDefault != right[i].IsDefault)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void BuildAudioLists(
@@ -715,17 +743,38 @@ public sealed partial class SettingsWindow : Window
             choice.IsBlacklisted = blockedIds.Contains(choice.Id);
         }
 
+        var editorOffset = ProfileEditorScroll.Offset;
+        var audioOffset = AudioBlacklistScroll.Offset;
+
         _suppressAudioEvents = true;
         try
         {
-            _audioOptions = options;
-            _audioChoices = choices;
+            if (SameAudioOptions(_audioOptions, options))
+            {
+                AudioOutputCombo.SelectedItem = _audioOptions.FirstOrDefault(option =>
+                    string.Equals(option.Id, targetId, StringComparison.OrdinalIgnoreCase)) ??
+                    _audioOptions.FirstOrDefault();
+            }
+            else
+            {
+                _audioOptions = options;
+                AudioOutputCombo.ItemsSource = options;
+                AudioOutputCombo.SelectedItem = options.FirstOrDefault(option =>
+                    string.Equals(option.Id, targetId, StringComparison.OrdinalIgnoreCase)) ?? options[0];
+            }
 
-            AudioOutputCombo.ItemsSource = options;
-            AudioOutputCombo.SelectedItem = options.FirstOrDefault(option =>
-                string.Equals(option.Id, targetId, StringComparison.OrdinalIgnoreCase)) ?? options[0];
-
-            AudioBlacklistList.ItemsSource = choices;
+            if (SameAudioChoices(_audioChoices, choices))
+            {
+                foreach (var choice in _audioChoices)
+                {
+                    choice.IsBlacklisted = blockedIds.Contains(choice.Id);
+                }
+            }
+            else
+            {
+                _audioChoices = choices;
+                AudioBlacklistList.ItemsSource = choices;
+            }
         }
         finally
         {
@@ -733,6 +782,66 @@ public sealed partial class SettingsWindow : Window
         }
 
         UpdateAudioEnabled();
+        RestoreEditorScroll(editorOffset, audioOffset);
+    }
+
+    private static bool SameAudioOptions(
+        IReadOnlyList<AudioDeviceOption> left,
+        IReadOnlyList<AudioDeviceOption> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].DisplayName, right[i].DisplayName, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool SameAudioChoices(
+        IReadOnlyList<AudioDeviceChoice> left,
+        IReadOnlyList<AudioDeviceChoice> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i].Id, right[i].Id, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(left[i].DisplayName, right[i].DisplayName, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void RestoreEditorScroll(Vector editorOffset, Vector audioOffset)
+    {
+        if (editorOffset != default)
+        {
+            Dispatcher.UIThread.Post(
+                () => ProfileEditorScroll.Offset = editorOffset,
+                DispatcherPriority.Background);
+        }
+
+        if (audioOffset != default)
+        {
+            Dispatcher.UIThread.Post(
+                () => AudioBlacklistScroll.Offset = audioOffset,
+                DispatcherPriority.Background);
+        }
     }
 
     private void AudioOutputCombo_SelectionChanged(object? sender, SelectionChangedEventArgs e)

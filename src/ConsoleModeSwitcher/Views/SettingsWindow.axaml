@@ -348,7 +348,8 @@
 
                             <!-- Profile editor -->
                             <Border Grid.Column="1" Classes="card">
-                                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                <ScrollViewer x:Name="ProfileEditorScroll"
+                                              HorizontalScrollBarVisibility="Disabled"
                                               VerticalScrollBarVisibility="Auto">
                                     <StackPanel Spacing="12">
                                         <StackPanel Spacing="6">
@@ -360,49 +361,52 @@
 
                                         <views:DisplayLayoutEditor x:Name="LayoutEditor" />
 
-                                        <Expander x:Name="AudioExpander" HorizontalAlignment="Stretch" IsExpanded="False">
-                                            <Expander.Header>
-                                                <TextBlock Text="{Binding [SectionAudio], Source={x:Static loc:Localizer.Instance}}"
-                                                           FontWeight="SemiBold" />
-                                            </Expander.Header>
-                                            <StackPanel Spacing="10" Margin="0,8,0,0">
-                                                <StackPanel Spacing="6">
-                                                    <TextBlock Text="{Binding [AudioOutputLabel], Source={x:Static loc:Localizer.Instance}}"
-                                                               Classes="fieldLabel"
-                                                               ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                                    <ComboBox x:Name="AudioOutputCombo" HorizontalAlignment="Stretch"
-                                                              ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}"
-                                                              SelectionChanged="AudioOutputCombo_SelectionChanged">
-                                                        <ComboBox.ItemTemplate>
-                                                            <DataTemplate x:DataType="models:AudioDeviceOption">
-                                                                <TextBlock Text="{Binding DisplayName}" />
-                                                            </DataTemplate>
-                                                        </ComboBox.ItemTemplate>
-                                                    </ComboBox>
-                                                </StackPanel>
+                                        <Border Height="1" Background="{DynamicResource SeparatorBrush}" />
 
-                                                <StackPanel x:Name="AudioBlacklistPanel" Spacing="6">
-                                                    <TextBlock Text="{Binding [AudioBlacklistLabel], Source={x:Static loc:Localizer.Instance}}"
-                                                               Classes="fieldLabel"
-                                                               ToolTip.Tip="{Binding [AudioBlacklistTooltip], Source={x:Static loc:Localizer.Instance}}" />
-                                                    <Border Classes="inset" Padding="8" MaxHeight="160">
-                                                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                                      HorizontalScrollBarVisibility="Disabled">
-                                                            <ItemsControl x:Name="AudioBlacklistList">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate x:DataType="models:AudioDeviceChoice">
-                                                                        <CheckBox IsChecked="{Binding IsBlacklisted}"
-                                                                                  Content="{Binding DisplayName}" />
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </ScrollViewer>
-                                                    </Border>
-                                                    <TextBlock Text="{Binding [AudioBlacklistHint], Source={x:Static loc:Localizer.Instance}}"
-                                                               Classes="hint" />
-                                                </StackPanel>
+                                        <StackPanel Spacing="10">
+                                            <TextBlock Text="{Binding [SectionAudio], Source={x:Static loc:Localizer.Instance}}"
+                                                       Classes="sectionTitle" />
+
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="{Binding [AudioOutputLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                           Classes="fieldLabel"
+                                                           ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                                <ComboBox x:Name="AudioOutputCombo" HorizontalAlignment="Stretch"
+                                                          MaxDropDownHeight="320"
+                                                          ToolTip.Tip="{Binding [AudioOutputTooltip], Source={x:Static loc:Localizer.Instance}}"
+                                                          SelectionChanged="AudioOutputCombo_SelectionChanged">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="models:AudioDeviceOption">
+                                                            <TextBlock Text="{Binding DisplayName}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding DisplayName}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
                                             </StackPanel>
-                                        </Expander>
+
+                                            <StackPanel x:Name="AudioBlacklistPanel" Spacing="6">
+                                                <TextBlock Text="{Binding [AudioBlacklistLabel], Source={x:Static loc:Localizer.Instance}}"
+                                                           Classes="fieldLabel"
+                                                           ToolTip.Tip="{Binding [AudioBlacklistTooltip], Source={x:Static loc:Localizer.Instance}}" />
+                                                <Border Classes="inset" Padding="8" Height="150">
+                                                    <ScrollViewer x:Name="AudioBlacklistScroll"
+                                                                  VerticalScrollBarVisibility="Auto"
+                                                                  HorizontalScrollBarVisibility="Disabled">
+                                                        <ItemsControl x:Name="AudioBlacklistList">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="models:AudioDeviceChoice">
+                                                                    <CheckBox IsChecked="{Binding IsBlacklisted}"
+                                                                              Content="{Binding DisplayName}" />
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+                                                </Border>
+                                                <TextBlock Text="{Binding [AudioBlacklistHint], Source={x:Static loc:Localizer.Instance}}"
+                                                           Classes="hint" />
+                                            </StackPanel>
+                                        </StackPanel>
 
                                         <WrapPanel Orientation="Horizontal">
                                             <Button x:Name="SaveProfileButton" Classes="primary" Margin="0,0,8,8"

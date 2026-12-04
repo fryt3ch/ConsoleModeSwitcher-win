@@ -676,23 +676,32 @@ public sealed partial class DisplayLayoutEditor : UserControl
 
     private void UpdateSelectionPanel()
     {
-        if (_selected is null)
-        {
-            SelectionPanel.IsVisible = false;
-            return;
-        }
-
-        var item = _selected;
         SelectionPanel.IsVisible = true;
-
-        var suffix = item.Primary ? $" — {Localizer.Get("ProfileTooltipPrimary")}" : string.Empty;
-        var disconnected = item.IsConnected ? string.Empty : $" — {Localizer.Get("DisplayNotConnected")}";
-        SelectedName.Text = item.DisplayName + suffix + disconnected;
+        var item = _selected;
 
         _suppressModeEvents = true;
 
         try
         {
+            if (item is null)
+            {
+                SelectedName.Text = Localizer.Get("SelectMonitor");
+                ResolutionCombo.ItemsSource = null;
+                RefreshCombo.ItemsSource = null;
+                ResolutionCombo.IsEnabled = false;
+                RefreshCombo.IsEnabled = false;
+                HdrCheck.IsChecked = false;
+                HdrCheck.IsEnabled = false;
+                PrimaryCheck.IsChecked = false;
+                PrimaryCheck.IsEnabled = false;
+                SelectionHint.Text = string.Empty;
+                return;
+            }
+
+            var suffix = item.Primary ? $" — {Localizer.Get("ProfileTooltipPrimary")}" : string.Empty;
+            var disconnected = item.IsConnected ? string.Empty : $" — {Localizer.Get("DisplayNotConnected")}";
+            SelectedName.Text = item.DisplayName + suffix + disconnected;
+
             var modes = GetModeOptions(item);
             var resolutions = modes
                 .GroupBy(mode => (mode.Width, mode.Height))
@@ -716,16 +725,16 @@ public sealed partial class DisplayLayoutEditor : UserControl
 
             HdrCheck.IsChecked = item.HdrEnabled;
             HdrCheck.IsEnabled = item.HdrSupported;
-            PrimaryButton.IsEnabled = item.Enabled && !item.Primary;
+            PrimaryCheck.IsChecked = item.Primary;
+            PrimaryCheck.IsEnabled = item.Enabled && !item.Primary;
             ResolutionCombo.IsEnabled = item.IsConnected && resolutions.Count > 0;
             RefreshCombo.IsEnabled = item.IsConnected && refreshes.Count > 0;
+            SelectionHint.Text = item.IsConnected ? string.Empty : Localizer.Get("DisplayNotConnected");
         }
         finally
         {
             _suppressModeEvents = false;
         }
-
-        SelectionHint.Text = item.IsConnected ? string.Empty : Localizer.Get("DisplayNotConnected");
     }
 
     private static IReadOnlyList<DisplayModeOption> GetModeOptions(LayoutMonitorItem item)
@@ -812,11 +821,21 @@ public sealed partial class DisplayLayoutEditor : UserControl
         RaiseChanged();
     }
 
-    private void PrimaryButton_Click(object? sender, RoutedEventArgs e)
+    private void PrimaryCheck_Click(object? sender, RoutedEventArgs e)
     {
-        if (_selected is not null)
+        if (_selected is null || _selected.Primary)
+        {
+            PrimaryCheck.IsChecked = true;
+            return;
+        }
+
+        if (PrimaryCheck.IsChecked == true)
         {
             MakePrimary(_selected);
+        }
+        else
+        {
+            PrimaryCheck.IsChecked = true;
         }
     }
 

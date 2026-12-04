@@ -247,6 +247,7 @@
 
   <data name="LayoutHint" xml:space="preserve"><value>Перетаскивайте дисплеи, чтобы расставить их. Они прилипают к краям других дисплеев; наложение запрещено. Основной дисплей закреплён в начале координат — перемещайте остальные вокруг него или сделайте основным другой дисплей.</value></data>
   <data name="MakePrimary" xml:space="preserve"><value>Сделать основным</value></data>
+  <data name="PrimaryLabel" xml:space="preserve"><value>Основной</value></data>
   <data name="PrimaryRequired" xml:space="preserve"><value>Выберите ровно один основной дисплей.</value></data>
   <data name="NoEnabledDisplays" xml:space="preserve"><value>Включите хотя бы один дисплей.</value></data>
   <data name="LayoutOverlap" xml:space="preserve"><value>Дисплеи перекрываются. Расставьте их без наложения.</value></data>

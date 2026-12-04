@@ -247,6 +247,7 @@
 
   <data name="LayoutHint" xml:space="preserve"><value>Drag displays to arrange them. They snap to the edges of other displays; overlapping is not allowed. The primary display stays at the origin — move the others around it, or make another display primary.</value></data>
   <data name="MakePrimary" xml:space="preserve"><value>Make primary</value></data>
+  <data name="PrimaryLabel" xml:space="preserve"><value>Primary</value></data>
   <data name="PrimaryRequired" xml:space="preserve"><value>Select exactly one primary display.</value></data>
   <data name="NoEnabledDisplays" xml:space="preserve"><value>Enable at least one display.</value></data>
   <data name="LayoutOverlap" xml:space="preserve"><value>Displays overlap. Arrange them so they do not overlap.</value></data>
