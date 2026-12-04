@@ -16,7 +16,7 @@
 
 <p align="center"><b>Windows 10 1809+ / Windows 11 only.</b></p>
 
-<img width="1229" height="928" alt="Screenshot 2026-12-01 200406" src="https://github.com/user-attachments/assets/6f317512-3631-422c-81e0-8f1d2271283c" />
+<img width="1027" height="855" alt="Screenshot 2026-12-04 023413" src="https://github.com/user-attachments/assets/6a4df7df-2a24-4e14-90ac-b70a7c405792" />
 
 ---
 
@@ -76,7 +76,7 @@ Changing the language applies immediately and is saved automatically.
 Hover over labels for short explanations — details live in tooltips to keep the form compact.
 
 ### General
-<img width="1229" height="928" alt="Screenshot 2026-12-01 200406" src="https://github.com/user-attachments/assets/32dedfe6-aebf-43cc-b2f0-f4a78b0cbccb" />
+<img width="1027" height="855" alt="Screenshot 2026-12-04 023413" src="https://github.com/user-attachments/assets/6a4df7df-2a24-4e14-90ac-b70a7c405792" />
 
 - **Interface** — language (System / Russian / English)
 - Grace period (seconds) and Win-key hold time
@@ -136,6 +136,8 @@ Mode. Create the referenced display profile first (e.g. a `1440p` profile with t
 to 2560×1440).
 
 ### Profiles
+<img width="1151" height="883" alt="Screenshot 2026-12-04 021657" src="https://github.com/user-attachments/assets/48e13667-64a3-46b9-8ce3-629709c92ab3" />
+<img width="1074" height="879" alt="Screenshot 2026-12-04 021652" src="https://github.com/user-attachments/assets/1051992f-6c8c-4648-b73c-23e4a8f45654" />
 
 
 A profile describes a set of displays with their resolution, refresh rate, HDR state and
